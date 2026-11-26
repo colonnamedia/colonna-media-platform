@@ -104,8 +104,18 @@
             <option>Event / campaign photography</option>
             <option>Something else / not sure yet</option>
           </select>
+          <label for="photo-session-setting">Where would you like the photography session?</label>
+          <select id="photo-session-setting" name="session_setting" required>
+            <option value="">Choose one</option>
+            <option value="In studio">In studio</option>
+            <option value="On location">On location</option>
+          </select>
+          <div id="photo-location-details" hidden>
+            <label for="photo-location">Proposed location or area</label>
+            <input id="photo-location" name="location" maxlength="500" placeholder="City, neighborhood, or address" autocomplete="street-address">
+          </div>
           <label for="photo-message">Tell Anthony about your shoot</label>
-          <textarea id="photo-message" name="message" maxlength="3000" placeholder="What do you need photographed? Include a location or date if you have one." required></textarea>
+          <textarea id="photo-message" name="message" maxlength="3000" placeholder="What do you need photographed? Include a date if you have one." required></textarea>
           <button class="ad-btn" type="submit">Request my quote →</button>
           <div class="ad-form-status" role="status" aria-live="polite"></div>
         </form>

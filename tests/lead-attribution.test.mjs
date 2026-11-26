@@ -107,6 +107,15 @@ test("five live form entry points → API → transactional PostgreSQL → prote
         .forEach((box) => (box.checked = box.value === service));
       const type = form.querySelector('[name="project_type"]');
       if (type) type.selectedIndex = 1;
+      if (file === "photography.html") {
+        const setting = form.querySelector('[name="session_setting"]');
+        const area = form.querySelector('[name="location"]');
+        setting.value = "On location";
+        setting.dispatchEvent(new win.Event("change", { bubbles: true }));
+        assert.equal(area.required, true);
+        assert.equal(area.closest("#photo-location-details").hidden, false);
+        area.value = "Downtown Pittsburgh";
+      }
       db.state.failDatabase = true;
       form.dispatchEvent(
         new win.Event("submit", { bubbles: true, cancelable: true }),
@@ -147,6 +156,10 @@ test("five live form entry points → API → transactional PostgreSQL → prote
       assert.equal(record.utm_term, "local");
       assert.deepEqual(record.service_ids, [service]);
       assert.equal(record.message, requestBody.message);
+      if (file === "photography.html") {
+        assert.equal(requestBody.session_setting, "On location");
+        assert.equal(record.location, "On location: Downtown Pittsburgh");
+      }
       assert(record.contact_id);
       // Retries use the same key and receive a success without another inquiry or email.
       assert.equal(
@@ -202,6 +215,56 @@ test("five live form entry points → API → transactional PostgreSQL → prote
     assert.equal(db.state.externalRequests.length, 0);
   } finally {
     globalThis.fetch = savedFetch;
+    await db.close();
+  }
+});
+
+test("photography setting is required and owner notification contains the selected setting and area", async () => {
+  const db = await leadDatabase();
+  configureLeadTests();
+  const previousFetch = globalThis.fetch;
+  const deliveries = [];
+  process.env.LEAD_DELIVERY_DISABLED = "false";
+  process.env.LEAD_AUTOREPLY_ENABLED = "false";
+  process.env.LEADS_SHEET_URL = "";
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === "https://api.resend.com/emails") {
+      deliveries.push(JSON.parse(options.body));
+      return new Response(JSON.stringify({ id: "local-accepted" }), { status: 200 });
+    }
+    return db.fetch(url, options);
+  };
+  const submission = (setting, area) => ({
+    name: "Photography QA",
+    email: "photography-qa@example.test",
+    services: ["photography"],
+    project_type: "Team headshots",
+    session_setting: setting,
+    location: area,
+    message: "Please photograph our team.",
+    submission_key: randomUUID(),
+    attribution: { submission_page: "/photography", form_id: "photography-inquiry", utm_campaign: "qa-photo" },
+  });
+  try {
+    assert.equal((await invoke(leadHandler, { body: submission("", "") })).status, 400);
+    assert.equal((await invoke(leadHandler, { body: submission("On location", "") })).status, 400);
+    assert.equal(deliveries.length, 0);
+    const inStudio = await invoke(leadHandler, { body: submission("In studio", "stale hidden value") });
+    assert.equal(inStudio.status, 200);
+    const onLocation = await invoke(leadHandler, { body: submission("On location", "Downtown Pittsburgh") });
+    assert.equal(onLocation.status, 200);
+    assert.equal(deliveries.length, 2);
+    assert.equal(deliveries[0].to[0], "colonnamedia@gmail.com");
+    assert.match(deliveries[0].html, /Photography session:<\/strong> In studio/);
+    assert.match(deliveries[0].html, /Not applicable — in studio/);
+    assert.match(deliveries[1].html, /Photography session:<\/strong> On location/);
+    assert.match(deliveries[1].html, /Proposed location or area:<\/strong> Downtown Pittsburgh/);
+    const rows = (await db.database.query("select location, message, utm_campaign from public.crm_inquiries order by created_at")).rows;
+    assert.deepEqual(rows.map((row) => row.location).sort(), ["In studio", "On location: Downtown Pittsburgh"]);
+    assert(rows.every((row) => row.message === "Please photograph our team." && row.utm_campaign === "qa-photo"));
+  } finally {
+    globalThis.fetch = previousFetch;
+    configureLeadTests();
     await db.close();
   }
 });

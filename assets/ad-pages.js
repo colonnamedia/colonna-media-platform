@@ -1,5 +1,19 @@
 import { leadAttribution, submissionKey } from "./lead-attribution.js";
 document.querySelectorAll(".ad-form").forEach((form) => {
+  if (form.id === "photography-inquiry") {
+    const setting = form.elements.session_setting;
+    const location = form.elements.location;
+    const details = form.querySelector("#photo-location-details");
+    const updateLocation = () => {
+      const onLocation = setting.value === "On location";
+      details.hidden = !onLocation;
+      location.required = onLocation;
+      if (!onLocation) location.value = "";
+    };
+    setting.addEventListener("change", updateLocation);
+    form.addEventListener("reset", () => queueMicrotask(updateLocation));
+    updateLocation();
+  }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
@@ -23,6 +37,7 @@ document.querySelectorAll(".ad-form").forEach((form) => {
           phone: value("phone"),
           website_url: value("website_url"),
           location: value("location"),
+          session_setting: value("session_setting"),
           timing: value("timing"),
           message: value("message"),
           project_type: projectType,

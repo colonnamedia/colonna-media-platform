@@ -206,6 +206,11 @@
   font: inherit;
 }
 
+.photo-page .ad-form select:focus-visible {
+  outline: 3px solid var(--ad-yellow);
+  outline-offset: 3px;
+}
+
 .photo-page .ad-form .ad-btn {
   background: #087853;
 }

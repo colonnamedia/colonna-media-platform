@@ -104,6 +104,7 @@ export default async function handler(req, res) {
     website,
     phone,
     location,
+    session_setting,
     website_url,
     timing,
     services,
@@ -184,6 +185,20 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Invalid form attribution" });
   }
   const page = attribution.submission_page;
+  const isPhotographyForm = attribution.form_id === "photography-inquiry";
+  const sessionSetting = String(session_setting || "").trim();
+  const proposedLocation = String(location || "").trim();
+  if (
+    isPhotographyForm &&
+    (!["In studio", "On location"].includes(sessionSetting) ||
+      (sessionSetting === "On location" && !proposedLocation))
+  )
+    return res.status(400).json({ error: "Choose a session setting and provide the proposed location or area when needed." });
+  const savedLocation = isPhotographyForm
+    ? sessionSetting === "In studio"
+      ? "In studio"
+      : `On location: ${proposedLocation}`
+    : proposedLocation;
 
   // Retain every valid submission and add first-time senders as CRM leads.
   const savedToCrm = await captureLead(
@@ -193,7 +208,7 @@ export default async function handler(req, res) {
       business: String(business_name || ""),
       phone: String(phone || ""),
       services: selectedServices,
-      location: String(location || ""),
+      location: savedLocation,
       website_url: String(website_url || ""),
       timing: String(timing || ""),
       followup: followupLabel,
@@ -228,7 +243,7 @@ export default async function handler(req, res) {
     phone: String(phone || ""),
     business: String(business_name || ""),
     services: selectedServices,
-    location: String(location || ""),
+    location: savedLocation,
     website_url: String(website_url || ""),
     timing: String(timing || ""),
     followup: followupLabel,
@@ -280,7 +295,10 @@ export default async function handler(req, res) {
           <p><strong>Business:</strong> ${escapeHtml(business_name || "Not provided")}</p>
           <p><strong>Service:</strong> ${escapeHtml(selectedServices)}</p>
           <p><strong>Phone:</strong> ${escapeHtml(phone || "Not provided")}</p>
-          <p><strong>Location:</strong> ${escapeHtml(location || "Not provided")}</p>
+          ${isPhotographyForm
+            ? `<p><strong>Photography session:</strong> ${escapeHtml(sessionSetting)}</p>
+          <p><strong>Proposed location or area:</strong> ${escapeHtml(sessionSetting === "On location" ? proposedLocation : "Not applicable — in studio")}</p>`
+            : `<p><strong>Location:</strong> ${escapeHtml(proposedLocation || "Not provided")}</p>`}
           <p><strong>Business website:</strong> ${escapeHtml(website_url || "Not provided")}</p>
           <p><strong>Timing:</strong> ${escapeHtml(timing || "Not provided")}</p>
           <p><strong>Follow-up:</strong> ${escapeHtml(followupLabel || "No preference")}</p>
