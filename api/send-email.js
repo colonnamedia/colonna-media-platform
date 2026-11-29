@@ -205,20 +205,19 @@ export default async function handler(req, res) {
     const offer = Object.hasOwn(searchOffers, body.offer) && searchOffers[body.offer];
     const validText = (value, limit) => typeof value === "string" && value.trim() && value.length <= limit;
     if (!offer || body.ack !== "on" || !validText(business_name, 500) ||
-        !validText(location, 500) || !validText(body.offering, 700) ||
         !["email", "call"].includes(followup) || (followup === "call" && !validText(phone, 500))) {
       return res.status(400).json({ error: "Please complete the required inquiry fields." });
     }
     project_type = offer.label;
     cleanMessage = [
-      `Selected offer: ${offer.label}`, `Business offering: ${body.offering}`,
-      `Existing Google Ads account: ${body.account || "Not specified"}`,
-      `Monthly Google ad budget: ${body.budget || "Not specified"}`,
-      `Valuable lead: ${body.lead || "Not specified"}`,
+      `Selected offer: ${offer.label}`, body.offering && `Business offering: ${body.offering}`,
+      body.account && `Existing Google Ads account: ${body.account}`,
+      body.budget && `Monthly Google ad budget: ${body.budget}`,
+      body.lead && `Valuable lead: ${body.lead}`,
       `Follow-up preference: ${followup === "call" ? "Phone call" : "Email"}`,
-      `Additional details: ${body.notes || "None"}`,
+      body.notes && `Additional details: ${body.notes}`,
       `Acknowledged service and payment terms: ${offer.terms}`,
-    ].join("\n");
+    ].filter(Boolean).join("\n");
     if (cleanMessage.length > 5000) return res.status(400).json({ error: "Submission is too long" });
   }
 

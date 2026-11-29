@@ -12,6 +12,8 @@ function updateReview() {
 }
 function updatePhone() {
   fields.phone.required = fields.followup.value === "call";
+  fields.phone.closest(".field").hidden = !fields.phone.required;
+  fields.phone.disabled = !fields.phone.required;
   fields.phone.labels[0].textContent = fields.phone.required ? "Phone *" : "Phone";
 }
 fields.offer.addEventListener("change", updateReview);
