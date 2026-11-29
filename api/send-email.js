@@ -1,3 +1,4 @@
+import { searchOffers } from "../lib/lead/search-offer.js";
 import { z } from "zod";
 import { normalizeAttribution } from "../lib/lead/validate.js";
 import { captureLead } from "../lib/crm/server.js";
@@ -153,7 +154,7 @@ export default async function handler(req, res) {
 
   const cleanName = String(name || "").trim();
   const cleanEmail = String(email || "").trim();
-  const cleanMessage = String(message || "").trim();
+  let cleanMessage = String(message || "").trim();
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (!cleanName || !emailPattern.test(cleanEmail)) {
@@ -199,6 +200,27 @@ export default async function handler(req, res) {
       ? "In studio"
       : `On location: ${proposedLocation}`
     : proposedLocation;
+
+  if (attribution.form_id === "google-ads-offer-inquiry") {
+    const offer = Object.hasOwn(searchOffers, body.offer) && searchOffers[body.offer];
+    const validText = (value, limit) => typeof value === "string" && value.trim() && value.length <= limit;
+    if (!offer || body.ack !== "on" || !validText(business_name, 500) ||
+        !validText(location, 500) || !validText(body.offering, 700) ||
+        !["email", "call"].includes(followup) || (followup === "call" && !validText(phone, 500))) {
+      return res.status(400).json({ error: "Please complete the required inquiry fields." });
+    }
+    project_type = offer.label;
+    cleanMessage = [
+      `Selected offer: ${offer.label}`, `Business offering: ${body.offering}`,
+      `Existing Google Ads account: ${body.account || "Not specified"}`,
+      `Monthly Google ad budget: ${body.budget || "Not specified"}`,
+      `Valuable lead: ${body.lead || "Not specified"}`,
+      `Follow-up preference: ${followup === "call" ? "Phone call" : "Email"}`,
+      `Additional details: ${body.notes || "None"}`,
+      `Acknowledged service and payment terms: ${offer.terms}`,
+    ].join("\n");
+    if (cleanMessage.length > 5000) return res.status(400).json({ error: "Submission is too long" });
+  }
 
   // Retain every valid submission and add first-time senders as CRM leads.
   const savedToCrm = await captureLead(
