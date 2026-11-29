@@ -47,7 +47,7 @@ async function saveLeadToSheet(lead) {
 // A verified sender and the owner's per-recipient approval rule are required first.
 async function sendConfirmation(
   resendKey,
-  { to, firstName, serviceIds, message, business, introductory, budget },
+  { to, firstName, serviceIds, message, business, introductory, budget, websiteUrl },
 ) {
   if (
     process.env.LEAD_AUTOREPLY_ENABLED !== "true" ||
@@ -56,7 +56,7 @@ async function sendConfirmation(
     return;
   try {
     const content = introductory && process.env.GOOGLE_ADS_INTRO_EMAIL_ENABLED === "true"
-      ? introOfferEmail({ firstName, business, budget })
+      ? introOfferEmail({ firstName, business, budget, websiteUrl })
       : {
           subject: confirmationSubject(firstName),
           text: confirmationText({ firstName, business }),
@@ -210,7 +210,7 @@ export default async function handler(req, res) {
   if (attribution.form_id === "google-ads-offer-inquiry") {
     const offer = Object.hasOwn(searchOffers, body.offer) && searchOffers[body.offer];
     const validText = (value, limit) => typeof value === "string" && value.trim() && value.length <= limit;
-    if (!offer || body.ack !== "on" || !validText(business_name, 500) ||
+    if (!offer || body.ack !== "on" || !validText(business_name, 500) || !validText(website_url, 500) ||
         !["email", "call"].includes(followup) || (followup === "call" && !validText(phone, 500))) {
       return res.status(400).json({ error: "Please complete the required inquiry fields." });
     }
@@ -297,6 +297,7 @@ export default async function handler(req, res) {
   // Customer confirmation is independent of the internal notification.
   await sendConfirmation(resendKey, {
     to: cleanEmail,
+    websiteUrl: String(website_url || "").trim(),
     introductory: attribution.form_id === "google-ads-offer-inquiry" && body.offer === "intro",
     budget: String(body.budget || "To be confirmed").slice(0, 100),
     firstName: cleanName.split(/\s+/)[0].slice(0, 40),
