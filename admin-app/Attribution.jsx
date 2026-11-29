@@ -14,6 +14,7 @@ export function InquirySource({ inquiry }) {
       <div className="tags">
         <span>{attributionSource(inquiry)}</span>
         <span>Campaign · {inquiry.utm_campaign || "Not recorded"}</span>
+        {inquiry.form_id === "google-ads-offer-inquiry" && <span>{inquiry.interest_confirmed_at ? "Interest confirmed · " + ({email:"Email",call:"Call requested",form:"Business profile"}[inquiry.confirmation_method] || "") : "Awaiting confirmation"}</span>}
         {inquiry.archived_at && <span>Archived</span>}
       </div>
       <p>
@@ -22,6 +23,7 @@ export function InquirySource({ inquiry }) {
         </strong>{" "}
         · {inquiry.form_id || "Legacy form"}
       </p>
+      {inquiry.interest_confirmed_at && <div><strong>Next step:</strong> {inquiry.confirmation_method === "call" ? [inquiry.confirmation_details?.phone, inquiry.confirmation_details?.preferredTime].filter(Boolean).join(" · ") : inquiry.confirmation_method === "form" ? [inquiry.confirmation_details?.services, inquiry.confirmation_details?.area].filter(Boolean).join(" · ") : "Reply by email"}</div>}
       <details>
         <summary>Attribution details</summary>
         <dl className="attribution-details">

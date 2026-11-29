@@ -44,7 +44,7 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   form.hidden = true;
-  status.textContent = "Thank you. Anthony received your Google Ads inquiry and will follow up using your preferred contact method.";
+  status.textContent = "Thank you! Your inquiry has been received. Check your inbox for next steps; if you don’t see an email, contact colonnamedia@gmail.com.";
   status.focus();
   window.gtag?.("event", "generate_lead", { form_id: "google-ads-offer-inquiry", offer: data.offer });
   window.gtag?.("event", "conversion", { send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE" });
