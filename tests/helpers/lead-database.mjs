@@ -44,6 +44,7 @@ export async function leadDatabase() {
       "utf8",
     ),
   );
+  await database.exec(await fs.readFile(new URL("../../database/crm-google-ads-confirmation.sql", import.meta.url),"utf8"));
   await database.exec("grant usage on schema public to service_role;");
   const state = { externalRequests: [], failDatabase: false };
   const reply = (body, status = 200) =>
@@ -52,6 +53,7 @@ export async function leadDatabase() {
       headers: { "Content-Type": "application/json" },
     });
   const functions = {
+    crm_confirm_ads_interest: ["inquiry_id","details"],
     crm_capture_inquiry: ["payload", "selected_services"],
     crm_set_inquiry_stage: ["inquiry_id", "next_stage", "owner_id"],
     crm_save_links: ["content", "expected_version", "owner_id"],
@@ -86,7 +88,7 @@ export async function leadDatabase() {
         const args = JSON.parse(options.body || "{}"),
           keys = functions[fn];
         const params = keys.map((key) =>
-          ["payload", "selected_services", "content"].includes(key)
+          ["payload", "selected_services", "content", "details"].includes(key)
             ? JSON.stringify(args[key])
             : args[key],
         );

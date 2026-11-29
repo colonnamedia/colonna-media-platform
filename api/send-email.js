@@ -1,3 +1,4 @@
+import { interestLink } from "../lib/lead/interest.js";
 import { introOfferEmail } from "../lib/lead/intro-offer-email.js";
 import { searchOffers } from "../lib/lead/search-offer.js";
 import { z } from "zod";
@@ -47,7 +48,7 @@ async function saveLeadToSheet(lead) {
 // A verified sender and the owner's per-recipient approval rule are required first.
 async function sendConfirmation(
   resendKey,
-  { to, firstName, serviceIds, message, business, introductory, budget, websiteUrl },
+  { to, firstName, serviceIds, message, business, introductory, budget, websiteUrl, inquiryId },
 ) {
   if (
     process.env.LEAD_AUTOREPLY_ENABLED !== "true" ||
@@ -56,7 +57,7 @@ async function sendConfirmation(
     return;
   try {
     const content = introductory && process.env.GOOGLE_ADS_INTRO_EMAIL_ENABLED === "true"
-      ? introOfferEmail({ firstName, business, budget, websiteUrl })
+      ? introOfferEmail({ firstName, business, budget, websiteUrl, confirmationUrl: interestLink(inquiryId) })
       : {
           subject: confirmationSubject(firstName),
           text: confirmationText({ firstName, business }),
@@ -297,6 +298,7 @@ export default async function handler(req, res) {
   // Customer confirmation is independent of the internal notification.
   await sendConfirmation(resendKey, {
     to: cleanEmail,
+    inquiryId: savedToCrm.id,
     websiteUrl: String(website_url || "").trim(),
     introductory: attribution.form_id === "google-ads-offer-inquiry" && body.offer === "intro",
     budget: String(body.budget || "To be confirmed").slice(0, 100),

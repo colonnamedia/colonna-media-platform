@@ -78,6 +78,7 @@ export default defineConfig({
           rootDir,
           "google-meta-ads-pittsburgh.html",
         ),
+        "google-ads-confirm": resolve(rootDir, "google-ads-confirm.html"),
         "google-ads-launch-offer": resolve(
           rootDir,
           "google-ads-launch-offer.html",
