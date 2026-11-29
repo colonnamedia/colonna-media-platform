@@ -1,3 +1,4 @@
+import { introOfferEmail } from "../lib/lead/intro-offer-email.js";
 import { searchOffers } from "../lib/lead/search-offer.js";
 import { z } from "zod";
 import { normalizeAttribution } from "../lib/lead/validate.js";
@@ -46,7 +47,7 @@ async function saveLeadToSheet(lead) {
 // A verified sender and the owner's per-recipient approval rule are required first.
 async function sendConfirmation(
   resendKey,
-  { to, firstName, serviceIds, message, business },
+  { to, firstName, serviceIds, message, business, introductory, budget },
 ) {
   if (
     process.env.LEAD_AUTOREPLY_ENABLED !== "true" ||
@@ -54,6 +55,13 @@ async function sendConfirmation(
   )
     return;
   try {
+    const content = introductory && process.env.GOOGLE_ADS_INTRO_EMAIL_ENABLED === "true"
+      ? introOfferEmail({ firstName, business, budget })
+      : {
+          subject: confirmationSubject(firstName),
+          text: confirmationText({ firstName, business }),
+          html: confirmationHtml({ firstName, serviceIds, message, business }),
+        };
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -64,9 +72,7 @@ async function sendConfirmation(
         from: process.env.LEAD_AUTOREPLY_FROM,
         to: [to],
         reply_to: "colonnamedia@gmail.com",
-        subject: confirmationSubject(firstName),
-        text: confirmationText({ firstName, business }),
-        html: confirmationHtml({ firstName, serviceIds, message, business }),
+        ...content,
       }),
     });
     if (!response.ok)
@@ -291,6 +297,8 @@ export default async function handler(req, res) {
   // Customer confirmation is independent of the internal notification.
   await sendConfirmation(resendKey, {
     to: cleanEmail,
+    introductory: attribution.form_id === "google-ads-offer-inquiry" && body.offer === "intro",
+    budget: String(body.budget || "To be confirmed").slice(0, 100),
     firstName: cleanName.split(/\s+/)[0].slice(0, 40),
     serviceIds: [...new Set(services || [])],
     message: cleanMessage,
