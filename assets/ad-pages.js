@@ -18,6 +18,7 @@ document.querySelectorAll(".ad-form").forEach((form) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
     const button = form.querySelector('button[type="submit"]');
+    if (button.disabled) return;
     const status = form.querySelector(".ad-form-status");
     const original = button.textContent;
     const value = (name) => form.elements[name]?.value?.trim() || "";
@@ -56,10 +57,12 @@ document.querySelectorAll(".ad-form").forEach((form) => {
       form.reset();
       delete form.dataset.submissionKey;
       button.textContent = "Request sent";
-      if (typeof gtag === "function") {
-        gtag("event", "generate_lead", { form_id: service + "_ad_page" });
-        gtag("event", "conversion", {
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "generate_lead", { form_id: service + "_ad_page" });
+        window.gtag("event", "conversion", {
           send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE",
+          value: 325,
+          currency: "USD",
         });
       }
     } catch (error) {

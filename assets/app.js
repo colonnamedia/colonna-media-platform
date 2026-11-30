@@ -55,6 +55,7 @@ import { leadAttribution, submissionKey } from "./lead-attribution.js";
     const button = form.querySelector('button[type="submit"]'),
       status = document.getElementById("form-status"),
       original = button.textContent;
+    if (button.disabled) return;
     const value = (id) => document.getElementById(id)?.value.trim() || "";
     const services = Array.from(
       form.querySelectorAll('input[name="services"]:checked'),
@@ -99,9 +100,10 @@ import { leadAttribution, submissionKey } from "./lead-attribution.js";
           form_id: "service_inquiry",
           service_count: services.length,
         });
-        window.gtag("config", "AW-18441272783");
         window.gtag("event", "conversion", {
           send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE",
+          value: 325,
+          currency: "USD",
         });
       }
     } catch (error) {

@@ -37,7 +37,8 @@ form.addEventListener("submit", async (event) => {
         submission_key: submissionKey(form),
       }),
     });
-    if (!response.ok) throw new Error("Submission failed");
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) throw new Error("Submission failed");
   } catch {
     status.textContent = "Your inquiry could not be confirmed. Please try again.";
     button.disabled = false;
@@ -47,5 +48,9 @@ form.addEventListener("submit", async (event) => {
   status.textContent = "Thank you. Anthony received your Google Ads inquiry and will follow up using your preferred contact method.";
   status.focus();
   window.gtag?.("event", "generate_lead", { form_id: "google-ads-offer-inquiry", offer: data.offer });
-  window.gtag?.("event", "conversion", { send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE" });
+  window.gtag?.("event", "conversion", {
+    send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE",
+    value: 325,
+    currency: "USD",
+  });
 });

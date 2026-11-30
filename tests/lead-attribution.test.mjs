@@ -60,6 +60,8 @@ test("five live form entry points → API → transactional PostgreSQL → prote
       });
       const win = dom.window;
       Object.defineProperty(win.crypto, "randomUUID", { value: randomUUID });
+      const tagEvents = [];
+      win.gtag = (...args) => tagEvents.push(args);
       let requestBody, response;
       win.fetch = async (url, options) => {
         assert.equal(url, "/api/send-email");
@@ -124,6 +126,7 @@ test("five live form entry points → API → transactional PostgreSQL → prote
         await new Promise((resolve) => setTimeout(resolve, 10));
       assert.equal(response?.status, 503, file + " outage");
       await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(tagEvents.filter(([type, name]) => type === "event" && name === "conversion").length, 0);
       assert.match(form.textContent, /could not|couldn.t/i);
       assert.equal(form.querySelector("button[type=submit]").disabled, false);
       const retryKey = requestBody.submission_key;
@@ -142,6 +145,16 @@ test("five live form entry points → API → transactional PostgreSQL → prote
         "The visitor’s exact message. Source: this is my own sentence.",
       );
       assert.match(form.textContent, /request was sent|inquiry was sent/i);
+      assert.deepEqual(
+        JSON.parse(JSON.stringify(tagEvents.filter(([type, name]) => type === "event" && name === "conversion"))),
+        [["event", "conversion", {
+          send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE",
+          value: 325,
+          currency: "USD",
+        }]],
+      );
+      form.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+      assert.equal(tagEvents.filter(([type, name]) => type === "event" && name === "conversion").length, 1);
       const record = (
         await db.database.query(
           "select * from public.crm_inquiries where submission_key=$1",
@@ -217,6 +230,43 @@ test("five live form entry points → API → transactional PostgreSQL → prote
     globalThis.fetch = savedFetch;
     await db.close();
   }
+});
+
+test("Google Ads launch offer tracks one conversion only after API success", async () => {
+  const html = await fs.readFile("google-ads-launch-offer.html", "utf8");
+  const script = await fs.readFile("assets/search-offer.js", "utf8");
+  const { searchOffers } = await import("../lib/lead/search-offer.js");
+  const dom = new JSDOM(html, { url: ORIGIN + "/google-ads-launch-offer", runScripts: "outside-only" });
+  const win = dom.window;
+  const events = [];
+  let success = false;
+  win.gtag = (...args) => events.push(args);
+  win.searchOffers = searchOffers;
+  win.leadAttribution = () => ({ submission_page: "/google-ads-launch-offer" });
+  win.submissionKey = () => "offer-test";
+  win.fetch = async () => new Response(JSON.stringify({ success }), { status: 200 });
+  win.eval(script.replace(/^import[^\n]*\n/gm, ""));
+  const form = win.document.getElementById("ads-inquiry");
+  for (const [name, value] of Object.entries({
+    name: "QA Person", business_name: "QA Business", email: "qa@example.test",
+    website_url: "qa.example.test", offer: "intro", budget: "Under $450", followup: "email",
+  })) form.elements[name].value = value;
+  form.elements.ack.checked = true;
+  const submit = () => form.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+  const conversions = () => events.filter(([type, name]) => type === "event" && name === "conversion");
+  submit();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(conversions().length, 0, "a 200 response without success is not a lead");
+  assert.equal(form.querySelector("button").disabled, false);
+  success = true;
+  submit();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  submit();
+  assert.equal(conversions().length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(conversions()[0])), ["event", "conversion", {
+    send_to: "AW-18441272783/LF1DCJqMnbEdEM_7vdlE", value: 325, currency: "USD",
+  }]);
+  dom.window.close();
 });
 
 test("photography setting is required and owner notification contains the selected setting and area", async () => {
