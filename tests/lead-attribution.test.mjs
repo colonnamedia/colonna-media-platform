@@ -109,7 +109,18 @@ test("five live form entry points → API → transactional PostgreSQL → prote
         .forEach((box) => (box.checked = box.value === service));
       const type = form.querySelector('[name="project_type"]');
       if (type) type.selectedIndex = 1;
+      const phone = form.querySelector('[name="phone"]');
+      assert(phone, file + " has a phone field");
+      if (file === "contact.html" || file === "start.html") {
+        const call = form.querySelector('[name="followup"][value="call"]');
+        call.checked = true;
+        call.dispatchEvent(new win.Event("change", { bubbles: true }));
+        assert.equal(phone.required, true, file + " call needs a number");
+        assert.equal(phone.checkValidity(), false);
+        phone.value = "412-555-0123";
+      }
       if (file === "photography.html") {
+        phone.value = "412-555-0123";
         const setting = form.querySelector('[name="session_setting"]');
         const area = form.querySelector('[name="location"]');
         setting.value = "On location";
@@ -139,6 +150,10 @@ test("five live form entry points → API → transactional PostgreSQL → prote
         await new Promise((resolve) => setTimeout(resolve, 10));
       assert.equal(response?.status, 200, file + JSON.stringify(response));
       assert.equal(requestBody.submission_key, retryKey);
+      if (["contact.html", "start.html", "photography.html"].includes(file))
+        assert.equal(requestBody.phone, "412-555-0123");
+      if (["contact.html", "start.html"].includes(file))
+        assert.equal((await invoke(leadHandler, { body: { ...requestBody, phone: "" } })).status, 400);
       assert.equal(requestBody.attribution.utm_campaign, "qa-" + service);
       assert.equal(
         requestBody.message,
@@ -244,7 +259,10 @@ test("Google Ads launch offer tracks one conversion only after API success", asy
   win.searchOffers = searchOffers;
   win.leadAttribution = () => ({ submission_page: "/google-ads-launch-offer" });
   win.submissionKey = () => "offer-test";
-  win.fetch = async () => new Response(JSON.stringify({ success }), { status: 200 });
+  win.fetch = async (url, options) => {
+    assert.equal(JSON.parse(options.body).phone, "412-555-0123");
+    return new Response(JSON.stringify({ success }), { status: 200 });
+  };
   win.eval(script.replace(/^import[^\n]*\n/gm, ""));
   const form = win.document.getElementById("ads-inquiry");
   for (const [name, value] of Object.entries({
@@ -252,6 +270,14 @@ test("Google Ads launch offer tracks one conversion only after API success", asy
     website_url: "qa.example.test", offer: "intro", budget: "Under $450", followup: "email",
   })) form.elements[name].value = value;
   form.elements.ack.checked = true;
+  assert.equal(form.elements.phone.closest(".field").hidden, false);
+  assert.equal(form.elements.phone.disabled, false);
+  assert.equal(form.elements.phone.required, false);
+  form.elements.followup.value = "call";
+  form.elements.followup.dispatchEvent(new win.Event("change", { bubbles: true }));
+  assert.equal(form.elements.phone.required, true);
+  assert.equal(form.elements.phone.checkValidity(), false);
+  form.elements.phone.value = "412-555-0123";
   const submit = () => form.dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
   const conversions = () => events.filter(([type, name]) => type === "event" && name === "conversion");
   submit();

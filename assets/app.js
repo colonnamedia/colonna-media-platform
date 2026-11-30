@@ -49,6 +49,15 @@ import { leadAttribution, submissionKey } from "./lead-attribution.js";
   form.querySelectorAll('input[name="services"]').forEach((box) => {
     box.checked = requested.includes(box.value);
   });
+  const phone = document.getElementById("cf-phone");
+  const syncPhone = () => {
+    phone.required = form.querySelector('input[name="followup"]:checked')?.value === "call";
+    phone.labels[0].textContent = phone.required ? "Phone number *" : "Phone number (optional)";
+  };
+  form.querySelectorAll('input[name="followup"]').forEach((choice) =>
+    choice.addEventListener("change", syncPhone),
+  );
+  syncPhone();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;

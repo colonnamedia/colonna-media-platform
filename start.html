@@ -308,7 +308,7 @@
 </div>
 <div class="row">
 <div class="field"><label for="lp-email">Email *</label><input id="lp-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
-<div class="field"><label for="lp-phone">Phone</label><input id="lp-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></div>
+<div class="field"><label for="lp-phone">Phone number (optional)</label><input id="lp-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40"></div>
 </div>
 <div class="row">
 <div class="field"><label for="lp-location">City / area <span class="opt">(optional)</span></label><input id="lp-location" name="location" autocomplete="address-level2" maxlength="160" placeholder="e.g. Mt. Lebanon"></div>
@@ -547,6 +547,10 @@ import { leadAttribution, submissionKey } from "/assets/lead-attribution.js";
     a.addEventListener('click',function(){setTimeout(function(){var n=document.getElementById('lp-name');if(n)n.focus({preventScroll:true});},450);});
   });
 
+  var phone=document.getElementById('lp-phone');
+  function syncPhone(){phone.required=(form.querySelector('input[name="followup"]:checked')||{}).value==='call';phone.labels[0].textContent=phone.required?'Phone number *':'Phone number (optional)';}
+  form.querySelectorAll('input[name="followup"]').forEach(function(choice){choice.addEventListener('change',syncPhone);});
+  syncPhone();
   form.addEventListener('submit',async function(e){
     e.preventDefault();
     if(!form.reportValidity())return;

@@ -123,6 +123,8 @@ export default async function handler(req, res) {
       : followup === "email"
         ? "Email me info"
         : "";
+  if (followup === "call" && !String(phone || "").trim())
+    return res.status(400).json({ error: "A phone number is required for a call." });
   const serviceLabels = {
     photography: "Photography",
     videography: "Videography",

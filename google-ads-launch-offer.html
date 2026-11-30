@@ -44,7 +44,7 @@
 <select id="ads-budget" name="budget" aria-describedby="budget-help" required><option value="">Choose a budget</option><option>Under $450</option><option>$450–$749</option><option>$750–$1,499</option><option>$1,500 or more</option><option>I’d like a recommendation</option></select>
 <small id="budget-help">We suggest at least $15/day, or about $450 for 30 days. You choose the budget before launch.</small></div>
 <div class="field wide"><label for="ads-followup">How would you like us to follow up? *</label><select id="ads-followup" name="followup" required><option value="">Choose an option</option><option value="email" selected>Email</option><option value="call">Phone call</option></select></div>
-<div class="field" hidden><label for="ads-phone">Phone</label><input id="ads-phone" name="phone" autocomplete="tel" type="tel" maxlength="500"></div>
+<div class="field"><label for="ads-phone">Phone number (optional)</label><input id="ads-phone" name="phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="40"></div>
 </div><div class="review"><h3>Your selection</h3><p id="offer-summary" aria-live="polite">Choose a service above to review the pricing and account details.</p>
 <label class="ack"><input type="checkbox" name="ack" required> <span>I acknowledge the details above and the <a href="/service-payment-terms" target="_blank" rel="noopener">Service &amp; Payment Terms</a>. This inquiry does not authorize a charge.</span></label></div>
 <button type="submit" class="btn btn-green" disabled>Get started →</button><noscript>Enable JavaScript to send your inquiry.</noscript>
