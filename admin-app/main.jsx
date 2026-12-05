@@ -1948,6 +1948,7 @@ function Profile({
           <strong>{link.label}</strong>
           <p>{money(link.amount_cents)} {link.interval === "monthly" ? "/ month" : "one time"} · {link.active ? "Ready to review" : "Hidden"}</p>
           <a href={link.url} target="_blank" rel="noopener noreferrer">Open Stripe checkout <ArrowUpRight size={15} /></a>
+          {link.stripe_customer_id && <p><a href={`https://dashboard.stripe.com/customers/${link.stripe_customer_id}`} target="_blank" rel="noopener noreferrer">View customer and invoices in Stripe <ArrowUpRight size={15} /></a></p>}
           <div className="actions">
             {link.active && <><button onClick={() => reviewBilling(link, "test")}>Review test email</button><button className="primary" onClick={() => reviewBilling(link, "client")}>Review email to {c.name}</button></>}
             <button onClick={() => toggleBillingLink(link)}>{link.active ? "Hide link" : "Show link"}</button>
