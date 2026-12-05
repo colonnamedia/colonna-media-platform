@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import { adminAuthOptions } from "./session.js";
@@ -26,6 +26,9 @@ import {
   nyDate,
   effectiveJobStatus,
   isActiveJob,
+  paymentPlan,
+  draftTerms,
+  updateAgreementDate,
 } from "../lib/crm/domain.js";
 import "./style.css";
 import AttributionReport, {
@@ -44,6 +47,7 @@ const empty = {
   payments: [],
   billing_links: [],
   billing_events: [],
+  templates: [],
   followup_events: [],
 };
 const escapeCSV = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
@@ -707,6 +711,296 @@ function JobForm({ initial, contacts, onSave }) {
     </form>
   );
 }
+function AgreementForm({
+  jobs,
+  contacts,
+  templates,
+  billingLinks = [],
+  onSave,
+  initialJobId = "",
+  initial = null,
+}) {
+  const [jobId, setJob] = useState(initial?.job_id || initialJobId || jobs[0]?.id || ""),
+    [title, setTitle] = useState(initial?.snapshot.title || "Service agreement"),
+    [date, setDate] = useState(initial?.snapshot.agreement_date || nyDate()),
+    [total, setTotal] = useState(initial?.snapshot.total_cents / 100 || 0),
+    [percent, setPercent] = useState(100),
+    [paymentChoice, setPaymentChoice] = useState(initial ? "custom" : "full"),
+    [payments, setPayments] = useState(initial?.snapshot.payments || []),
+    [terms, setTerms] = useState(initial?.snapshot.terms || ""),
+    [billingLinkId, setBillingLinkId] = useState(initial?.billing_link_id || ""),
+    [reviewed, setReviewed] = useState(false),
+    [preview, setPreview] = useState(false);
+  const firstJob = useRef(true);
+  const job = jobs.find((j) => j.id === jobId);
+  const contact = contacts.find((c) => c.id === job?.contact_id);
+  function generate() {
+    if (!job) return;
+    const text = draftTerms(job, templates, date);
+    setTerms(text);
+    setReviewed(false);
+  }
+  useEffect(() => {
+    if (!job) return;
+    if (firstJob.current && initial) { firstJob.current = false; return; }
+    firstJob.current = false;
+    setTitle(`${job.title} — Service Agreement`);
+    setTotal((job.project_cents || 0) / 100);
+    setPaymentChoice("full");
+    setPercent(100);
+    setBillingLinkId("");
+    generate();
+  }, [jobId]);
+  useEffect(() => {
+    if (!total) {
+      setPayments([]);
+      setReviewed(false);
+      return;
+    }
+    if (paymentChoice === "custom") return;
+    setPayments(paymentPlan(Math.round(total * 100), paymentChoice === "half" ? 50 : 100));
+    setReviewed(false);
+  }, [total, paymentChoice]);
+  if (!jobs.length)
+    return (
+      <p>
+        Add a client and job first so the agreement connects to the correct
+        project.
+      </p>
+    );
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({
+          contact_id: contact.id,
+          job_id: jobId,
+          title,
+          agreement_date: date,
+          total_cents: Math.round(total * 100),
+          payments,
+          terms,
+          terms_reviewed: reviewed,
+          billing_link_id: billingLinkId || null,
+        });
+      }}
+    >
+      <div className="form-grid">
+        <Select
+          label="Job / client"
+          options={jobs.map((j) => ({
+            value: j.id,
+            label: `${contacts.find((c) => c.id === j.contact_id)?.name || "Client"} — ${j.title}`,
+          }))}
+          value={jobId}
+          onChange={(e) => setJob(e.target.value)}
+        />
+        <Input
+          label="Agreement title"
+          required
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <Input
+          label="Agreement date"
+          type="date"
+          required
+          value={date}
+          onChange={(e) => {
+            const nextDate = e.target.value;
+            setTerms((current) => updateAgreementDate(current, date, nextDate));
+            setDate(nextDate);
+            setReviewed(false);
+          }}
+        />
+        <Input
+          label={job.mode === "recurring" ? "One-time setup fee ($, optional)" : "One-time project total ($)"}
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          value={total}
+          onChange={(e) => setTotal(Number(e.target.value))}
+        />
+      </div>
+      <Select
+        label="Stripe checkout after signing"
+        value={billingLinkId}
+        onChange={(e) => { setBillingLinkId(e.target.value); setReviewed(false); }}
+        options={[{ value: "", label: "No payment link — signing only" }, ...billingLinks.filter((link) => link.active && link.job_id === jobId).map((link) => ({ value: link.id, label: `${link.label} · ${money(link.amount_cents)} ${link.interval === "monthly" ? "/ month" : "one time"}` }))]}
+      />
+      {billingLinkId && <p className="muted">The Stripe checkout button appears only after the signed PDF has been saved. No card is charged by signing.</p>}
+      {job.mode === "recurring" && (
+        <Banner>
+          {money(job.monthly_cents)}/month, recurring until cancelled.
+          Pricing, scope, and dates are filled from the saved job. Card authorization is collected separately at checkout.
+        </Banner>
+      )}
+      {total > 0 && <>
+      <Select
+        label="How should the one-time amount be paid?"
+        options={[
+          { value: "full", label: "Full payment upfront" },
+          { value: "half", label: "Half down / half on delivery" },
+          { value: "custom", label: "Custom payment schedule" },
+        ]}
+        value={paymentChoice}
+        onChange={(e) => setPaymentChoice(e.target.value)}
+      />
+      <div className="split-heading">
+        <h3>Payment schedule</h3>
+        {paymentChoice === "custom" &&
+        <div className="inline">
+          <label>
+            Down payment %{" "}
+            <input
+              className="short"
+              type="number"
+              min="0"
+              max="100"
+              value={percent}
+              onChange={(e) => setPercent(Number(e.target.value))}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() =>
+              setPayments(paymentPlan(Math.round(total * 100), percent))
+            }
+          >
+            Apply split
+          </button>
+        </div>}
+      </div>
+      {payments.map((p, i) => (
+        <div className="payment-row" key={i}>
+          <Input
+            label="Payment / phase"
+            value={p.label}
+            required
+            onChange={(e) =>
+              setPayments(
+                payments.map((x, n) =>
+                  n === i ? { ...x, label: e.target.value } : x,
+                ),
+              )
+            }
+          />
+          <Input
+            label="Amount ($)"
+            type="number"
+            min="0.01"
+            step="0.01"
+            required
+            value={p.amount_cents / 100}
+            onChange={(e) =>
+              setPayments(
+                payments.map((x, n) =>
+                  n === i
+                    ? {
+                        ...x,
+                        amount_cents: Math.round(Number(e.target.value) * 100),
+                      }
+                    : x,
+                ),
+              )
+            }
+          />
+          <Input
+            label="Due date, milestone, or service period"
+            value={p.due}
+            required
+            onChange={(e) =>
+              setPayments(
+                payments.map((x, n) =>
+                  n === i ? { ...x, due: e.target.value } : x,
+                ),
+              )
+            }
+          />
+          <button
+            aria-label="Remove installment"
+            type="button"
+            onClick={() => setPayments(payments.filter((_, n) => n !== i))}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => {
+          setPaymentChoice("custom");
+          setPayments([
+            ...payments,
+            { label: "Milestone payment", amount_cents: 0, due: "" },
+          ]);
+        }}
+      >
+        + Add phase / installment
+      </button>
+      <p
+        className={
+          payments.reduce((s, p) => s + p.amount_cents, 0) !==
+          Math.round(total * 100)
+            ? "error-text"
+            : "muted"
+        }
+      >
+        Scheduled {money(payments.reduce((s, p) => s + p.amount_cents, 0))} of{" "}
+        {money(Math.round(total * 100))}
+      </p>
+      </>}
+      <div className="split-heading">
+        <h3>Agreement wording</h3>
+        <button type="button" onClick={generate}>
+          Restore general agreement
+        </button>
+      </div>
+      <textarea
+        aria-label="Agreement terms"
+        rows={15}
+        value={terms}
+        onChange={(e) => {
+          setTerms(e.target.value);
+          setReviewed(false);
+        }}
+        required
+      />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={reviewed}
+          onChange={(e) => setReviewed(e.target.checked)}
+        />
+        I reviewed the client, services, pricing, payment schedule, and agreement terms.
+      </label>
+      <div className="actions">
+        <button type="button" onClick={() => setPreview(!preview)}>
+          Preview complete agreement
+        </button>
+        <button className="primary">Save agreement draft</button>
+      </div>
+      {preview && (
+        <div className="agreement-preview">
+          <AgreementView
+            snapshot={{
+              title,
+              agreement_date: date,
+              client: contact,
+              services: job.services.map((s) => SERVICES[s]),
+              job,
+              total_cents: Math.round(total * 100),
+              payments,
+              terms,
+            }}
+          />
+        </div>
+      )}
+    </form>
+  );
+}
+
 function AgreementView({ snapshot: s }) {
   return (
     <>
@@ -860,6 +1154,27 @@ function App() {
     setSelected(null);
     setModal({ type: "billing-review", value: { contact, link, params, ...preview } });
   });
+  const reviewAgreementMail = (agreement, kind, token = "") => act(async () => {
+    const params = { id: agreement.id, kind, ...(token ? { token } : {}) };
+    const preview = await request("mail-preview", params);
+    setSelected(null);
+    setModal({ type: "agreement-mail", value: { agreement, params: { ...params, ...(preview.test_token ? { token: preview.test_token } : {}) }, ...preview } });
+  });
+  const prepareAgreementSend = (agreement) => act(async () => {
+    const issued = await request("issue", { id: agreement.id });
+    await refresh();
+    const params = { id: agreement.id, kind: "client", token: issued.url.split("#")[1] };
+    const preview = await request("mail-preview", params);
+    setModal({ type: "agreement-mail", value: { agreement, params, ...preview } });
+  });
+  const saveAgreement = (value) => act(async () => {
+    const saved = await request("agreement", value);
+    await refresh();
+    setModal(null);
+    setTab("Agreements");
+    setMessage("Draft saved. Preview the client page and practice signing before you review a client invitation.");
+    return saved;
+  });
   const save = (action, v) =>
     act(async () => {
       await request(action, v);
@@ -949,6 +1264,7 @@ function App() {
     ["Overview", LayoutDashboard],
     ["Contacts", Users],
     ["Jobs", BriefcaseBusiness],
+    ["Agreements", ClipboardList],
     ["Inquiries", Inbox],
     ["Lead reporting", SlidersHorizontal],
     ["Social links", ArrowUpRight],
@@ -1211,6 +1527,8 @@ function App() {
                     ? "Every relationship. One clear view."
                   : tab === "Jobs"
                     ? "Track each service, project, and ongoing commitment."
+                    : tab === "Agreements"
+                      ? "Review, practice, and send client agreements."
                     : tab === "Email follow-ups"
                       ? "Review your service-specific messages and choose a contact."
                       : "Your private Colonna Media workspace."}
@@ -1233,12 +1551,12 @@ function App() {
                   className="primary"
                   onClick={() =>
                     setModal({
-                      type: tab === "Jobs" ? "job" : "contact",
+                      type: tab === "Jobs" ? "job" : tab === "Agreements" ? "agreement" : "contact",
                     })
                   }
                 >
                   <Plus size={18} />
-                  {tab === "Jobs" ? "New job" : "Add contact"}
+                  {tab === "Jobs" ? "New job" : tab === "Agreements" ? "New agreement" : "Add contact"}
                 </button>
               )}
             </div>
@@ -1344,6 +1662,10 @@ function App() {
                   <Inbox className="accent-art" size={90} />
                 </section>
               </div>
+              {data.agreements.some((a) => a.status === "signed") && <section className="panel" aria-label="Recently signed agreements">
+                <div className="panel-head"><h2>Recently signed agreements</h2><button className="text-button" onClick={() => setTab("Agreements")}>View agreements <ArrowUpRight size={16} /></button></div>
+                {data.agreements.filter((a) => a.status === "signed").slice(0, 5).map((a) => <div className="work-item" key={a.id}><ShieldCheck size={20} /><div><strong>{a.snapshot.client.name} · {a.title}</strong><small>{new Date(a.signed_at).toLocaleString("en-US", { timeZone: "America/New_York" })}</small></div><span className="pill green">Signed</span></div>)}
+              </section>}
               <section className="panel">
                 <div className="panel-head">
                   <h2>Recent contacts</h2>
@@ -1510,6 +1832,25 @@ function App() {
               }
             />
           )}
+          {tab === "Agreements" && <section className="panel">
+            <div className="panel-head"><div><h2>Client agreements</h2><p className="muted">One signing link, then Stripe checkout after the signed PDF is saved. Nothing is sent until you review and approve the complete email.</p></div></div>
+            <div className="agreement-list">{data.agreements.map((a) => <article className="agreement-card" key={a.id}>
+              <div className="agreement-card-head"><div><strong>{a.title}</strong><small>{a.snapshot.client.name} · {a.snapshot.agreement_date} · {a.snapshot.job.mode === "recurring" ? `${money(a.snapshot.job.monthly_cents)} / month` : money(a.snapshot.total_cents)}</small></div><span className="pill">{a.status}</span></div>
+              <p className="muted">{a.billing_link_id ? "Stripe checkout attached for after signing" : "No checkout attached — copy as a new draft to attach one"}{a.signed_at ? ` · Signed ${new Date(a.signed_at).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}</p>
+              <div className="actions agreement-card-actions">
+                <button onClick={() => setModal({ type: "view", value: a })}>Review agreement</button>
+                {a.status === "draft" && <><button onClick={() => setModal({ type: "agreement", value: a })}>Copy as new draft</button><button onClick={() => setModal({ type: "sign-preview", value: a })}>Preview signing page</button><button onClick={() => reviewAgreementMail(a, "test")}>Practice signing</button>{!a.terms_reviewed && <button onClick={() => act(async () => { await request("agreement-review", { id: a.id }); await refresh(); setMessage("Agreement wording confirmed. Review the client invitation before sending."); })}>Confirm wording reviewed</button>}{a.terms_reviewed && a.billing_link_id && <button className="primary" onClick={() => prepareAgreementSend(a)}>Review client invitation</button>}</>}
+                {a.status === "issued" && <button onClick={() => act(async () => { await request("revoke", { id: a.id }); await refresh(); setMessage("Signing link revoked."); })}>Revoke signing link</button>}
+                {a.status === "signed" && a.pdf_path && <button onClick={() => act(async () => download(await request("pdf&id=" + a.id), `signed-agreement-${a.id}.pdf`))}>Download signed PDF</button>}
+              </div>
+            </article>)}</div>
+            {!data.agreements.length && <p className="muted">Create a draft for a saved job to begin.</p>}
+            <h3>Reusable agreement wording</h3>
+            <p className="muted">Templates fill new drafts. Review the complete draft before sending; changing a template does not rewrite an existing agreement.</p>
+            {!data.templates.length && <p className="muted">No reusable templates are saved yet. The two existing agreement drafts keep their wording and can be copied into a new draft.</p>}
+            {!data.templates.some((template) => template.key === "master") && <button onClick={() => setModal({ type: "agreement-template", value: { key: "master", label: "General terms", body: "General terms\nThe client agrees to provide the access, materials, information, and approvals reasonably needed for the agreed services. Changes outside the agreed scope and any additional charges require approval in writing. Refund eligibility, cancellation, rescheduling, delivery, and usage rights are governed by Colonna Media LLC’s Service and Payment Terms and any specific terms agreed in writing for this engagement. Specific terms in this signed agreement control if they conflict with the general terms." } })}>Create general wording template</button>}
+            {data.templates.map((template) => <div className="work-item" key={template.key}><div><strong>{template.key === "master" ? "General terms" : SERVICES[template.key] || template.key}</strong><small>Updated {new Date(template.updated_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}</small></div><button onClick={() => setModal({ type: "agreement-template", value: { ...template, label: template.key === "master" ? "General terms" : SERVICES[template.key] || template.key } })}>Edit wording</button></div>)}
+          </section>}
           {tab === "Social links" && (
             <LinksEditor
               load={() => request("links")}
@@ -1655,8 +1996,8 @@ function App() {
                 </dd>
                 <dt>Email</dt>
                 <dd>Service follow-ups are manual. Every test and client send requires review of the full message, recipients, and sending account.</dd>
-                <dt>Past agreement drafts</dt>
-                <dd>Existing drafts remain in their contact profiles for reference. New agreements and signatures are handled outside this studio.</dd>
+                <dt>Agreement workflow</dt>
+                <dd>Drafts, owner practice signatures, private client signing links, and signed PDFs are managed here. The attached Stripe checkout appears to the client only after signing. Payment remains separate in Stripe.</dd>
                 <dt>Client activity</dt>
                 <dd>
                   Active if any job is active and its start date has arrived.
@@ -1679,6 +2020,10 @@ function App() {
               "followup-review": "Approve this follow-up email",
               "billing-link": "Add a Stripe payment link",
               "billing-review": "Review payment-link email",
+              agreement: "New agreement draft",
+              "sign-preview": "Client signing page preview",
+              "agreement-mail": "Review agreement invitation",
+              "agreement-template": "Edit reusable agreement wording",
               view: "Saved agreement record",
               payment: "Record a received payment",
             }[modal.type]
@@ -1703,6 +2048,38 @@ function App() {
               ) : (
                 <p>Add a contact first.</p>
               ))}
+            {modal.type === "agreement" && <AgreementForm
+              jobs={data.jobs}
+              contacts={data.contacts}
+              templates={data.templates}
+              billingLinks={data.billing_links}
+              initial={modal.value || null}
+              onSave={saveAgreement}
+            />}
+            {modal.type === "agreement-template" && <TemplateForm initial={modal.value} onSave={(value) => save("template", value)} />}
+            {modal.type === "sign-preview" && <Signing previewRecord={{ snapshot: modal.value.snapshot }} />}
+            {modal.type === "agreement-mail" && <div className="mail-review">
+              <p>Review this complete message. The client receives a private signing link. The Stripe checkout appears only after the signature and PDF are saved.</p>
+              <dl>
+                <dt>From</dt><dd>{modal.value.draft.from}</dd>
+                <dt>To</dt><dd>{modal.value.draft.to.join(", ")}</dd>
+                {modal.value.draft.bcc.length > 0 && <><dt>Bcc (owner copy)</dt><dd>{modal.value.draft.bcc.join(", ")}</dd></>}
+                <dt>Reply to</dt><dd>{modal.value.draft.reply_to}</dd>
+                <dt>Subject</dt><dd>{modal.value.draft.subject}</dd>
+              </dl>
+              {modal.value.params.kind === "test" && <p><a href={`https://www.colonnamedia.com/sign-test#${modal.value.params.token}`} target="_blank" rel="noopener noreferrer">Open practice signing page <ArrowUpRight size={16} /></a> · Practice signatures do not alter the client draft.</p>}
+              <h3>Designed email</h3>
+              <iframe className="email-preview-frame" title="Complete agreement email design" sandbox="" srcDoc={modal.value.draft.html} />
+              <h3>Complete email text</h3>
+              <pre className="mail-body">{modal.value.draft.text}</pre>
+              <button className="primary" disabled={busy} onClick={() => act(async () => {
+                const kind = modal.value.params.kind;
+                await request("mail-send", { ...modal.value.params, fingerprint: modal.value.fingerprint, approved: true });
+                await refresh();
+                setModal(null);
+                setMessage(kind === "test" ? "Test accepted for delivery to your inbox. The client was not emailed." : "Agreement invitation accepted for delivery to the client. An owner copy was included.");
+              })}>{modal.value.params.kind === "test" ? "Approve and send test to me" : "Approve and send agreement to client"}</button>
+            </div>}
             {modal.type === "view" && (
               <>
                 <AgreementView snapshot={modal.value.snapshot} />
@@ -1837,6 +2214,10 @@ function App() {
               setModal({ type: "view", value: agreement });
               setSelected(null);
             }}
+            editAgreement={(agreement) => {
+              setModal({ type: "agreement", value: agreement });
+              setSelected(null);
+            }}
             downloadAgreement={(agreement) =>
               act(async () =>
                 download(
@@ -1876,6 +2257,7 @@ function Profile({
   addJob,
   emailFollowup,
   reviewAgreement,
+  editAgreement,
   downloadAgreement,
 }) {
   return (
@@ -1924,7 +2306,7 @@ function Profile({
           <span className="pill">{effectiveJobStatus(j)}</span>
         </div>
       ))}
-      {agreements.length > 0 && <h3>Past agreement records</h3>}
+      {agreements.length > 0 && <h3>Agreements</h3>}
       {agreements.map((a) => (
         <div className="work-item" key={a.id}>
           <div>
@@ -1935,6 +2317,7 @@ function Profile({
           </div>
           <div className="actions">
             <button onClick={() => reviewAgreement(a)}>Review</button>
+            {a.status === "draft" && <button onClick={() => editAgreement(a)}>Copy as new draft</button>}
             {a.status === "signed" && a.pdf_path && (
               <button onClick={() => downloadAgreement(a)}>Signed PDF</button>
             )}
@@ -2030,4 +2413,208 @@ function PaymentForm({ job, onSave }) {
     </form>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+function TemplateForm({ initial, onSave }) {
+  const [text, set] = useState(initial.body);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave({ key: initial.key, body: text });
+      }}
+    >
+      <p>
+        {initial.label}. Master wording is combined with the job scope and
+        selected service sections. Pricing, installments, client details, and
+        recurring fee appear above the terms automatically.
+      </p>
+      <textarea
+        aria-label="Reusable wording"
+        rows={16}
+        required
+        value={text}
+        onChange={(e) => set(e.target.value)}
+      />
+      <div className="actions">
+        <button className="primary">Save template</button>
+      </div>
+    </form>
+  );
+}
+
+function Signing({ previewRecord = null }) {
+  const testMode = location.pathname.startsWith("/sign-test") && !previewRecord;
+  const endpoint = testMode ? "/api/sign?test=1" : "/api/sign";
+  const [record, setRecord] = useState(previewRecord),
+    [error, setError] = useState(""),
+    [name, setName] = useState(""),
+    [consent, setConsent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [done, setDone] = useState(false),
+    [pdf, setPdf] = useState(null),
+    [paymentUrl, setPaymentUrl] = useState("");
+  const canvas = useRef(null),
+    drawing = useRef(false),
+    marked = useRef(false),
+    token = useRef(location.hash.slice(1));
+  useEffect(() => {
+    if (previewRecord) return;
+    document.title = testMode ? "Test signing page | Colonna Media" : "Review & sign | Colonna Media";
+    history.replaceState(null, "", location.pathname);
+    fetch(endpoint, { headers: { "X-Signing-Token": token.current } })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw Error(j.error);
+        setRecord(j);
+      })
+      .catch((e) => setError(e.message));
+  }, [previewRecord, endpoint, testMode]);
+  function point(e) {
+    const r = canvas.current.getBoundingClientRect();
+    return [
+      ((e.clientX - r.left) * canvas.current.width) / r.width,
+      ((e.clientY - r.top) * canvas.current.height) / r.height,
+    ];
+  }
+  function start(e) {
+    e.preventDefault();
+    drawing.current = true;
+    canvas.current.setPointerCapture(e.pointerId);
+    const ctx = canvas.current.getContext("2d");
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#171c38";
+    ctx.beginPath();
+    ctx.moveTo(...point(e));
+  }
+  function move(e) {
+    if (!drawing.current) return;
+    e.preventDefault();
+    const ctx = canvas.current.getContext("2d");
+    ctx.lineTo(...point(e));
+    ctx.stroke();
+    marked.current = true;
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (previewRecord) return;
+    if (!marked.current) {
+      setError("Please draw your signature.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Signing-Token": token.current,
+        },
+        body: JSON.stringify({
+          name,
+          consent,
+          signature: canvas.current.toDataURL("image/png"),
+        }),
+      });
+      if (!r.ok) throw Error((await r.json()).error);
+      if (!testMode) setPaymentUrl(r.headers.get("X-Payment-URL") || "");
+      const blob = await r.blob();
+      setPdf(blob);
+      setDone(true);
+      download(blob, testMode ? "colonna-media-test-signature.pdf" : "colonna-media-signed-agreement.pdf");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="signing">
+      <header>
+        <Brand />
+        <span className="muted">{previewRecord ? "Owner preview · Signing disabled" : testMode ? "Test signing · no client changes" : "Private agreement"}</span>
+      </header>
+      <article>
+        {done ? (
+          <>
+            <ShieldCheck size={42} />
+            <h1>{testMode ? "Test signature complete." : `Thank you, ${name}.`}</h1>
+            <p>{testMode ? "This practice signature was not stored in the client's file, and the client's agreement remains unsigned." : "Your agreement has been signed and saved."}</p>
+            <button
+              className="primary"
+              onClick={() =>
+                download(pdf, testMode ? "colonna-media-test-signature.pdf" : "colonna-media-signed-agreement.pdf")
+              }
+            >
+              {testMode ? "Download test PDF" : "Download your signed agreement"}
+            </button>
+            {!testMode && paymentUrl && <p><a className="primary" href={paymentUrl} rel="noopener noreferrer" target="_blank">Continue to secure Stripe checkout <ArrowUpRight size={17} /></a></p>}
+            {!testMode && !paymentUrl && <p>Your agreement was saved. Anthony will provide payment instructions separately.</p>}
+            {!testMode && <p>Keep this PDF for your records. Contact colonnamedia@gmail.com if you need another copy.</p>}
+          </>
+        ) : record ? (
+          <>
+            {previewRecord && <p className="notice" role="status">This is exactly how the client signing page is laid out. This preview cannot sign or send the agreement.</p>}
+            {testMode && <p className="notice" role="status"><strong>Practice signature.</strong> This test uses the client-style signing form. It produces a marked test PDF and does not sign, store, or change the client's agreement.</p>}
+            <AgreementView snapshot={record.snapshot} />
+            <form onSubmit={submit}>
+              <h2>Your signature</h2>
+              <Input
+                label="Full legal name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+              />
+              <Label title="Draw your signature with your finger or mouse">
+                <canvas
+                  ref={canvas}
+                  width="900"
+                  height="220"
+                  onPointerDown={start}
+                  onPointerMove={move}
+                  onPointerUp={() => (drawing.current = false)}
+                  onPointerCancel={() => (drawing.current = false)}
+                />
+              </Label>
+              <button
+                type="button"
+                onClick={() => {
+                  canvas.current.getContext("2d").clearRect(0, 0, 900, 220);
+                  marked.current = false;
+                }}
+              >
+                Clear signature
+              </button>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />
+                I have read and agree to this complete agreement, consent to
+                electronic records and signatures, and intend my drawn signature
+                to sign it.
+              </label>
+              <Banner>{error}</Banner>
+              <button className="primary wide" disabled={busy || Boolean(previewRecord)}>
+                {busy
+                  ? "Saving your signed agreement…"
+                  : previewRecord ? "Signing disabled in preview" : testMode ? "Submit practice signature & download test PDF" : "Sign agreement & download copy"}
+              </button>
+              <p className="muted">{testMode ? "The practice signature is used only to generate the test PDF in this request. It is not retained in the client record." : "Signing does not charge your card. Your signature, acceptance time, IP address, and browser information will be retained with this agreement."}</p>
+            </form>
+          </>
+        ) : (
+          <p role="status">{error || "Opening your agreement…"}</p>
+        )}
+      </article>
+      <footer>Colonna Media LLC · colonnamedia@gmail.com</footer>
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")).render(
+  location.pathname.startsWith("/sign") ? <Signing /> : <App />,
+);

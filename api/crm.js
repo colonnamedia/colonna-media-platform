@@ -2,6 +2,8 @@ import {
   contactSchema,
   jobSchema,
   isActiveJob,
+  agreementSchema,
+  SERVICES,
 } from "../lib/crm/domain.js";
 import {
   db,
@@ -14,6 +16,8 @@ import {
   fail,
   audit,
   allRows,
+  hashToken,
+  newToken,
 } from "../lib/crm/server.js";
 import { linksSchema } from "../lib/site/links-schema.js";
 import { DEFAULT_LINKS } from "../lib/site/links-content.js";
@@ -21,6 +25,8 @@ import { z } from "zod";
 import { FOLLOWUP_TEMPLATES } from "../lib/crm/followup-content.js";
 import { followupMail, followupFingerprint } from "../lib/crm/followup-mail.js";
 import { billingMail, billingFingerprint } from "../lib/crm/billing-mail.js";
+import { agreementMail, mailFingerprint } from "../lib/crm/agreement-mail.js";
+import { createTestSigningToken, verifyTestSigningToken } from "../lib/crm/test-signing.js";
 const billingLinkSchema = z.object({
   contact_id: z.string().uuid(),
   job_id: z.string().uuid().nullable().default(null),
@@ -51,7 +57,7 @@ export default async function handler(req, res) {
     const client = db();
     const actor = await requireAdmin(req, client);
     if (action === "list" && req.method === "GET") {
-      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, followupEvents] =
+      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, followupEvents, templates] =
         await Promise.all([
           allRows(client, "crm_contacts").then((data) => ({ data })),
           client
@@ -62,7 +68,7 @@ export default async function handler(req, res) {
           client
             .from("crm_agreements")
             .select(
-              "id,contact_id,job_id,title,status,created_at,signed_at,expires_at,pdf_path,snapshot,terms_reviewed",
+              "id,contact_id,job_id,title,status,created_at,signed_at,expires_at,pdf_path,snapshot,terms_reviewed,billing_link_id",
             )
             .order("created_at", { ascending: false })
             .limit(5000),
@@ -75,6 +81,7 @@ export default async function handler(req, res) {
           client.from("crm_billing_links").select("*").order("created_at", { ascending: false }).limit(5000),
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["billing_test_email_accepted", "billing_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
+          client.from("crm_templates").select("*").order("key"),
         ]);
       return res.status(200).json({
         contacts: check(contacts),
@@ -85,6 +92,7 @@ export default async function handler(req, res) {
         billing_links: check(billingLinks),
         billing_events: check(billingEvents),
         followup_events: check(followupEvents),
+        templates: check(templates),
       });
     }
     if (action === "links" && req.method === "GET") {
@@ -310,6 +318,199 @@ export default async function handler(req, res) {
       );
       return res.status(200).json(result);
     }
+    if (action === "template") {
+      const t = z
+        .object({
+          key: z.enum(["master", ...Object.keys(SERVICES)]),
+          body: z.string().trim().min(20).max(50000),
+        })
+        .parse(input);
+      check(
+        await client
+          .from("crm_templates")
+          .upsert({ ...t, updated_at: new Date().toISOString() }),
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "agreement") {
+      const data = agreementSchema.parse(input);
+      const contact = check(
+        await client
+          .from("crm_contacts")
+          .select("*")
+          .eq("id", data.contact_id)
+          .single(),
+      );
+      const job = check(
+        await client
+          .from("crm_jobs")
+          .select("*")
+          .eq("id", data.job_id)
+          .eq("contact_id", contact.id)
+          .single(),
+      );
+      if (
+        data.total_cents === 0 &&
+        (job.mode !== "recurring" || job.monthly_cents <= 0)
+      )
+        throw Object.assign(
+          new Error("A positive project total or recurring fee is required"),
+          { status: 400 },
+        );
+      if (data.billing_link_id) {
+        const link = check(await client.from("crm_billing_links").select("id,contact_id,job_id,amount_cents,interval,active").eq("id", data.billing_link_id).single());
+        if (!link.active || link.contact_id !== contact.id || link.job_id !== job.id ||
+          (job.mode === "recurring" ? link.interval !== "monthly" || link.amount_cents !== job.monthly_cents : link.interval !== "one-time" || link.amount_cents !== data.total_cents))
+          throw Object.assign(new Error("Stripe link must be active and match this client, job, and agreement price."), { status: 400 });
+      }
+      const snapshot = {
+        title: data.title,
+        agreement_date: data.agreement_date,
+        client: {
+          name: contact.name,
+          email: contact.email,
+          business: contact.business,
+        },
+        job,
+        services: job.services.map((s) => SERVICES[s]),
+        total_cents: data.total_cents,
+        payments: data.payments,
+        terms: data.terms,
+      };
+      const saved = check(
+        await client
+          .from("crm_agreements")
+          .insert({ ...data, snapshot, status: "draft" })
+          .select("id")
+          .single(),
+      );
+      await audit(client, "agreement", saved.id, "draft_created", actor.id);
+      return res.status(200).json(saved);
+    }
+    if (action === "agreement-review") {
+      const id = z.string().uuid().parse(input.id);
+      const a = check(await client.from("crm_agreements").select("id,status,snapshot").eq("id", id).single());
+      if (a.status !== "draft") throw Object.assign(new Error("Only saved drafts can be confirmed for sending."), { status: 409 });
+      if (/\[[^\]]+\]|DRAFT —|Specify /i.test(a.snapshot.terms))
+        throw Object.assign(new Error("This draft contains unfinished wording. Create a corrected draft before sending."), { status: 400 });
+      check(await client.from("crm_agreements").update({ terms_reviewed: true }).eq("id", id).eq("status", "draft").select("id").single());
+      await audit(client, "agreement", id, "wording_reviewed", actor.id);
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "issue") {
+      const id = z.string().uuid().parse(input.id);
+      const a = check(
+        await client
+          .from("crm_agreements")
+          .select("*")
+          .eq("id", id)
+          .single(),
+      );
+      if (!["draft", "issued"].includes(a.status))
+        throw Object.assign(new Error("This agreement can no longer be sent."), { status: 409 });
+      if (!a.terms_reviewed)
+        throw Object.assign(
+          new Error("Review and confirm the saved agreement wording before sending to the client."),
+          { status: 400 },
+        );
+      if (!a.billing_link_id)
+        throw Object.assign(new Error("Attach a matching Stripe link in a new draft before sending this combined flow."), { status: 400 });
+      const checkout = check(await client.from("crm_billing_links").select("contact_id,job_id,amount_cents,interval,active").eq("id", a.billing_link_id).single());
+      if (!checkout.active || checkout.contact_id !== a.contact_id || checkout.job_id !== a.job_id ||
+        (a.snapshot.job.mode === "recurring" ? checkout.interval !== "monthly" || checkout.amount_cents !== a.snapshot.job.monthly_cents : checkout.interval !== "one-time" || checkout.amount_cents !== a.snapshot.total_cents))
+        throw Object.assign(new Error("The Stripe checkout no longer matches this agreement."), { status: 409 });
+      if (/\[[^\]]+\]|DRAFT —|Specify /i.test(a.snapshot.terms))
+        throw Object.assign(new Error("This draft contains unfinished wording. Create a corrected draft before sending."), { status: 400 });
+      const previous = check(await client.from("crm_events").select("id").eq("entity_id", id).eq("event", "client_email_accepted").limit(1));
+      if (previous.length) throw Object.assign(new Error("The client email was already accepted for delivery."), { status: 409 });
+      const token = newToken();
+      const expires = new Date(Date.now() + 30 * 86400000).toISOString();
+      check(
+        await client
+          .from("crm_agreements")
+          .update({
+            status: "issued",
+            token_hash: hashToken(token),
+            expires_at: expires,
+          })
+          .eq("id", id)
+          .eq("status", a.status)
+          .select("id")
+          .single(),
+      );
+      await audit(client, "agreement", id, a.status === "draft" ? "link_created" : "link_renewed", actor.id, {
+        expires_at: expires,
+      });
+      return res.status(200).json({
+        url: `${process.env.CRM_PUBLIC_ORIGIN || "https://www.colonnamedia.com"}/sign#${token}`,
+      });
+    }
+    if (action === "mail-preview" || action === "mail-send") {
+      const params = z.object({
+        id: z.string().uuid(),
+        kind: z.enum(["test", "client", "signed"]),
+        token: z.string().max(200).optional(),
+        fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+        approved: z.literal(true).optional(),
+      }).parse(input);
+      const a = check(await client.from("crm_agreements").select("*").eq("id", params.id).single());
+      if (params.kind === "test" && a.status !== "draft" ||
+          params.kind === "client" && a.status !== "issued" ||
+          params.kind === "signed" && (a.status !== "signed" || !a.pdf_path))
+        throw Object.assign(new Error("Agreement status changed. Refresh and review it again."), { status: 409 });
+      let signingURL = "";
+      if (params.kind === "test") {
+        const testToken = action === "mail-preview" ? createTestSigningToken(a.id) : params.token;
+        if (verifyTestSigningToken(testToken) !== a.id)
+          throw Object.assign(new Error("Test signing link is invalid"), { status: 404 });
+        signingURL = `https://www.colonnamedia.com/sign-test#${testToken}`;
+      } else if (params.kind === "client") {
+        if (!params.token || hashToken(params.token) !== a.token_hash || new Date(a.expires_at) <= new Date())
+          throw Object.assign(new Error("Signing link is unavailable. Create a new agreement revision."), { status: 409 });
+        signingURL = `https://www.colonnamedia.com/sign#${params.token}`;
+      }
+      const draft = agreementMail(a, params.kind, signingURL);
+      const fingerprint = mailFingerprint(draft);
+      if (action === "mail-preview") return res.status(200).json({ draft, fingerprint, ...(params.kind === "test" ? { test_token: signingURL.split("#")[1] } : {}) });
+      if (!params.approved || params.fingerprint !== fingerprint)
+        throw Object.assign(new Error("Review the full email, recipients, and sending account before approving this send."), { status: 400 });
+      if (process.env.VERCEL_ENV !== "production" || !process.env.RESEND_API_KEY)
+        throw Object.assign(new Error("Agreement email delivery is unavailable in this environment"), { status: 503 });
+      if (params.kind !== "test") {
+        const previous = check(await client.from("crm_events").select("id").eq("entity_id", a.id).eq("event", `${params.kind}_email_accepted`).limit(1));
+        if (previous.length) throw Object.assign(new Error("This email was already accepted for delivery. Refresh the agreement record."), { status: 409 });
+      }
+      const sent = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...(params.kind === "test" ? {} : { "Idempotency-Key": `agreement-${params.kind}-${a.id}-${fingerprint}` }) },
+        body: JSON.stringify({ ...draft, ...(draft.bcc.length ? {} : { bcc: undefined }) }),
+      });
+      const result = await sent.json().catch(() => ({}));
+      if (!sent.ok || !result.id) throw Object.assign(new Error("Email provider did not accept this email. Check the draft and retry."), { status: 502 });
+      try {
+        await audit(client, "agreement", a.id, `${params.kind}_email_accepted`, actor.id, {
+          provider_id: result.id, to: draft.to, bcc: draft.bcc,
+        });
+      } catch (error) {
+        console.error("Agreement email accepted but audit failed", result.id, error);
+      }
+      return res.status(200).json({ accepted: true, provider_id: result.id });
+    }
+    if (action === "revoke") {
+      const id = z.string().uuid().parse(input.id);
+      check(
+        await client
+          .from("crm_agreements")
+          .update({ status: "revoked", token_hash: null })
+          .eq("id", id)
+          .in("status", ["draft", "issued"])
+          .select("id")
+          .single(),
+      );
+      await audit(client, "agreement", id, "revoked", actor.id);
+      return res.status(200).json({ ok: true });
+    }
+
     if (action === "payment") {
       const p = z
         .object({
