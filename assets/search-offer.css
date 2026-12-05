@@ -4,3 +4,16 @@
 
 .search-offer .wrap.work{padding-top:clamp(48px,6vw,88px)}
 .search-offer .wrap.inquiry{padding-top:clamp(32px,4vw,56px)}
+
+/* Client proof on the Google Ads offer page */
+.client-proof-offer{background:#152858;color:#fff}
+.client-proof-offer .section{padding-block:clamp(40px,5vw,72px)}
+.client-proof-offer h2{color:#fff;margin:10px 0 12px}
+.client-proof-offer p{color:#e2e9fb;max-width:70ch}
+.client-proof-kicker{color:#ffdb57;font-size:.75rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.client-proof-offer-list{list-style:none;padding:0;margin:28px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.client-proof-offer-list li{display:flex;align-items:center;min-height:82px;padding:18px 22px;border:1px solid #6176a6;border-radius:14px;background:#223b75;color:#fff;font-weight:700;line-height:1.35}
+.client-proof-offer-link{display:inline-flex;color:#ffdb57;font-weight:800;text-decoration:underline;text-underline-offset:4px}
+.client-proof-offer-link:focus-visible{outline:3px solid #ffdb57;outline-offset:5px}
+@media(max-width:760px){.client-proof-offer-list{grid-template-columns:repeat(2,minmax(0,1fr))}.client-proof-offer-list li{min-height:76px;padding:14px}}
+@media(max-width:470px){.client-proof-offer-list{gap:9px}.client-proof-offer-list li{font-size:.9rem;min-height:76px;padding:12px}}
