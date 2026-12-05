@@ -44,6 +44,12 @@ export async function leadDatabase() {
       "utf8",
     ),
   );
+  await database.exec(
+    await fs.readFile(
+      new URL("../../database/crm-billing-links.sql", import.meta.url),
+      "utf8",
+    ),
+  );
   await database.exec("grant usage on schema public to service_role;");
   const state = { externalRequests: [], failDatabase: false };
   const reply = (body, status = 200) =>

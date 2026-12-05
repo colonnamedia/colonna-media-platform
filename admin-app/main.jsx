@@ -42,6 +42,8 @@ const empty = {
   agreements: [],
   inquiries: [],
   payments: [],
+  billing_links: [],
+  billing_events: [],
   followup_events: [],
 };
 const escapeCSV = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
@@ -851,6 +853,12 @@ function App() {
     const params = { contact_id: contact.id, service, kind };
     const preview = await request("followup-preview", params);
     setModal({ type: "followup-review", value: { contact, params, ...preview } });
+  });
+  const reviewBilling = (contact, link, kind) => act(async () => {
+    const params = { billing_link_id: link.id, kind };
+    const preview = await request("billing-preview", params);
+    setSelected(null);
+    setModal({ type: "billing-review", value: { contact, link, params, ...preview } });
   });
   const save = (action, v) =>
     act(async () => {
@@ -1669,6 +1677,8 @@ function App() {
               job: modal.value?.id ? "Edit job" : "New job",
               followup: "Follow-up email",
               "followup-review": "Approve this follow-up email",
+              "billing-link": "Add a Stripe payment link",
+              "billing-review": "Review payment-link email",
               view: "Saved agreement record",
               payment: "Record a received payment",
             }[modal.type]
@@ -1749,6 +1759,30 @@ function App() {
                 setMessage(kind === "test" ? "Practice follow-up accepted for delivery to your inbox. The contact was not emailed." : "Follow-up accepted for delivery to the contact. An owner copy was included.");
               })}>{modal.value.params.kind === "test" ? "Approve and send test to me" : `Approve and send to ${modal.value.contact.name}`}</button>
             </div>}
+            {modal.type === "billing-link" && <BillingLinkForm contact={modal.value.contact} jobs={clientJobs(modal.value.contact.id)} onSave={(v) => save("billing-link", v)} />}
+            {modal.type === "billing-review" && <div className="mail-review">
+              <p>Review every detail before sending. Stripe handles checkout and monthly billing after the client authorizes payment; the CRM does not charge cards or generate invoices.</p>
+              <dl>
+                <dt>From</dt><dd>{modal.value.draft.from}</dd>
+                <dt>To</dt><dd>{modal.value.draft.to.join(", ")}</dd>
+                {modal.value.draft.bcc.length > 0 && <><dt>Bcc (owner copy)</dt><dd>{modal.value.draft.bcc.join(", ")}</dd></>}
+                <dt>Reply to</dt><dd>{modal.value.draft.reply_to}</dd>
+                <dt>Subject</dt><dd>{modal.value.draft.subject}</dd>
+                <dt>Stripe link</dt><dd><a href={modal.value.link.url} target="_blank" rel="noopener noreferrer">{modal.value.link.url}</a></dd>
+                <dt>Amount</dt><dd>{money(modal.value.link.amount_cents)} {modal.value.link.interval === "monthly" ? "per month" : "one time"}</dd>
+              </dl>
+              <h3>Designed email</h3>
+              <iframe className="email-preview-frame" title="Complete payment-link email design" sandbox="" srcDoc={modal.value.draft.html} />
+              <h3>Complete email text</h3>
+              <pre className="mail-body">{modal.value.draft.text}</pre>
+              <button className="primary" disabled={busy} onClick={() => act(async () => {
+                const kind = modal.value.params.kind;
+                await request("billing-send", { ...modal.value.params, fingerprint: modal.value.fingerprint, approved: true });
+                await refresh();
+                setModal(null);
+                setMessage(kind === "test" ? "Test accepted for delivery to your inbox. The client was not emailed." : "Payment-link email accepted for delivery to the client. An owner copy was included.");
+              })}>{modal.value.params.kind === "test" ? "Approve and send test to me" : `Approve and send to ${modal.value.contact.name}`}</button>
+            </div>}
             {modal.type === "payment" && (
               <PaymentForm
                 job={modal.value}
@@ -1775,6 +1809,18 @@ function App() {
             )}
             followupEvents={data.followup_events.filter((e) => e.entity_id === selected)}
             payments={data.payments.filter((p) => p.contact_id === selected)}
+            billingLinks={data.billing_links.filter((p) => p.contact_id === selected)}
+            billingEvents={data.billing_events.filter((e) => e.entity_id === selected)}
+            addBillingLink={() => {
+              setModal({ type: "billing-link", value: { contact: getContact(selected) } });
+              setSelected(null);
+            }}
+            reviewBilling={(link, kind) => reviewBilling(getContact(selected), link, kind)}
+            toggleBillingLink={(link) => act(async () => {
+              await request("billing-link-status", { id: link.id, active: !link.active });
+              await refresh();
+              setMessage(link.active ? "Payment link hidden from sending." : "Payment link available for review again.");
+            })}
             edit={() => {
               setModal({ type: "contact", value: getContact(selected) });
               setSelected(null);
@@ -1821,6 +1867,11 @@ function Profile({
   agreements,
   followupEvents = [],
   payments,
+  billingLinks = [],
+  billingEvents = [],
+  addBillingLink,
+  reviewBilling,
+  toggleBillingLink,
   edit,
   addJob,
   emailFollowup,
@@ -1890,6 +1941,21 @@ function Profile({
           </div>
         </div>
       ))}
+      <section className="billing-profile" aria-label="Stripe payment links">
+        <div className="actions"><h3>Stripe payment links</h3><button onClick={addBillingLink}>Add Stripe link</button></div>
+        <p className="muted">Review and send a Stripe-hosted link from this profile. Stripe handles checkout and recurring invoices after authorization. Link activity here records email delivery, not payment status; verify payment in Stripe before recording it below.</p>
+        {billingLinks.map((link) => <div className="billing-link-card" key={link.id}>
+          <strong>{link.label}</strong>
+          <p>{money(link.amount_cents)} {link.interval === "monthly" ? "/ month" : "one time"} · {link.active ? "Ready to review" : "Hidden"}</p>
+          <a href={link.url} target="_blank" rel="noopener noreferrer">Open Stripe checkout <ArrowUpRight size={15} /></a>
+          <div className="actions">
+            {link.active && <><button onClick={() => reviewBilling(link, "test")}>Review test email</button><button className="primary" onClick={() => reviewBilling(link, "client")}>Review email to {c.name}</button></>}
+            <button onClick={() => toggleBillingLink(link)}>{link.active ? "Hide link" : "Show link"}</button>
+          </div>
+          {billingEvents.filter((e) => e.details?.billing_link_id === link.id).slice(0, 5).map((e, index) => <p className="muted" key={`${e.created_at}-${index}`}>{new Date(e.created_at).toLocaleString("en-US", { timeZone: "America/New_York" })} · {e.event === "billing_test_email_accepted" ? "Test accepted for owner delivery" : "Client email accepted for delivery"}</p>)}
+        </div>)}
+        {!billingLinks.length && <p className="muted">No Stripe link attached to this contact yet.</p>}
+      </section>
       <h3>Payments recorded</h3>
       {payments.map((p) => (
         <p key={p.id}>
@@ -1899,6 +1965,20 @@ function Profile({
       {!payments.length && <p className="muted">No payments recorded.</p>}
     </>
   );
+}
+function BillingLinkForm({ contact, jobs, onSave }) {
+  const [v, set] = useState({ contact_id: contact.id, job_id: null, stripe_link_id: "", stripe_customer_id: "", url: "", label: "", amount_cents: 0, interval: "monthly" });
+  return <form onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
+    <p>Attach an existing Stripe payment link to {contact.name}. Match the amount and billing frequency to Stripe before saving. Adding a link does not email or charge anyone.</p>
+    <Select label="Related job (optional)" value={v.job_id || ""} onChange={(e) => set({ ...v, job_id: e.target.value || null })} options={[{ value: "", label: "No job selected" }, ...jobs.map((j) => ({ value: j.id, label: j.title }))]} />
+    <Input label="Stripe payment link URL" type="url" required placeholder="https://buy.stripe.com/…" value={v.url} onChange={(e) => set({ ...v, url: e.target.value })} />
+    <Input label="Stripe link ID" required placeholder="plink_…" value={v.stripe_link_id} onChange={(e) => set({ ...v, stripe_link_id: e.target.value })} />
+    <Input label="Stripe customer ID (optional)" placeholder="cus_…" value={v.stripe_customer_id} onChange={(e) => set({ ...v, stripe_customer_id: e.target.value })} />
+    <Input label="Service label" required value={v.label} onChange={(e) => set({ ...v, label: e.target.value })} />
+    <Input label="Amount shown in Stripe ($)" type="number" min="0.01" step="0.01" required onChange={(e) => set({ ...v, amount_cents: Math.round(Number(e.target.value) * 100) })} />
+    <Select label="Billing frequency" value={v.interval} onChange={(e) => set({ ...v, interval: e.target.value })} options={[{ value: "monthly", label: "Monthly recurring" }, { value: "one-time", label: "One-time" }]} />
+    <button className="primary">Save Stripe link</button>
+  </form>;
 }
 function PaymentForm({ job, onSave }) {
   const [v, set] = useState({
