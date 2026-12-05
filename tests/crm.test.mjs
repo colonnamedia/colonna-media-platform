@@ -1,19 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  paymentPlan,
-  agreementSchema,
   jobSchema,
   effectiveJobStatus,
   isActiveJob,
   nyDate,
-  draftTerms,
-  updateAgreementDate,
 } from "../lib/crm/domain.js";
 import {
   requireAdmin,
-  hashToken,
-  newToken,
   assertOrigin,
 } from "../lib/crm/server.js";
 import handler from "../api/crm.js";
@@ -29,63 +23,6 @@ const job = {
   end_date: "2026-11-10",
   auto_close: true,
 };
-test("saved job pricing generates complete recurring or one-time agreements", () => {
-  const recurring = jobSchema.parse({ ...job, mode: "recurring", auto_close: false, end_date: "", monthly_cents: 42500, scope: "Eight social media posts per month.", services: ["social-media"] });
-  const recurringTerms = draftTerms(recurring);
-  assert.match(recurringTerms, /\$425\.00 per month/);
-  assert.match(recurringTerms, /continues until cancelled/);
-  assert.match(recurringTerms, /Eight social media posts/);
-  assert.match(recurringTerms, /no fixed end date/);
-  assert.match(recurringTerms, /https:\/\/colonnamedia\.com\/service-payment-terms/);
-  assert.doesNotMatch(recurringTerms, /\[[^\]]+\]|Specify |DRAFT —/i);
-  const oneTime = jobSchema.parse({ ...job, project_cents: 17500, scope: "One portrait session." });
-  assert.equal(oneTime.project_cents, 17500);
-  assert.match(draftTerms(oneTime), /one-time service/);
-  assert.doesNotMatch(draftTerms(oneTime), /renews monthly|Specify |\[[^\]]+\]/i);
-  assert.deepEqual(paymentPlan(oneTime.project_cents, 100), [{ label: "Full payment", amount_cents: 17500, due: "Before work begins" }]);
-  assert.deepEqual(paymentPlan(oneTime.project_cents, 50).map(p => p.amount_cents), [8750, 8750]);
-});
-test("agreement date in generated wording follows date edits without changing job schedule", () => {
-  const terms = draftTerms(job, [], "2026-11-17");
-  const changed = updateAgreementDate(terms, "2026-11-17", "2026-11-19");
-  assert.match(changed, /Agreement date\n2026-11-19/);
-  assert.doesNotMatch(changed, /Agreement date\n2026-11-17/);
-  assert.match(changed, /Service starts 2026-11-01/);
-});
-test("50% down and custom phase schedules preserve cents", () => {
-  for (let c = 1; c < 100000; c += 137) {
-    const p = paymentPlan(c);
-    assert.equal(
-      p.reduce((s, p) => s + p.amount_cents, 0),
-      c,
-    );
-  }
-  assert.deepEqual(
-    paymentPlan(70000).map((p) => p.amount_cents),
-    [35000, 35000],
-  );
-});
-test("reject mismatched installments, accept three phases and recurring with no setup fee", () => {
-  const a = {
-    contact_id: id,
-    job_id: id,
-    title: "Website agreement",
-    agreement_date: "2026-11-10",
-    total_cents: 70000,
-    payments: [
-      { label: "Deposit", amount_cents: 35000, due: "Before work" },
-      { label: "Design", amount_cents: 17500, due: "After design approval" },
-      { label: "Delivery", amount_cents: 17500, due: "On delivery" },
-    ],
-    terms: "Terms ".repeat(30),
-  };
-  assert.equal(agreementSchema.parse(a).payments.length, 3);
-  assert.throws(() => agreementSchema.parse({ ...a, total_cents: 71000 }));
-  assert.equal(
-    agreementSchema.parse({ ...a, total_cents: 0, payments: [] }).total_cents,
-    0,
-  );
-});
 test("one-time work closes after its date, recurring and paused work do not auto-close", () => {
   assert.equal(effectiveJobStatus(job, "2026-11-10"), "active");
   assert.equal(effectiveJobStatus(job, "2026-11-11"), "completed");
@@ -136,7 +73,7 @@ test("server rejects no login, wrong owner, unconfirmed email and AAL1 even if U
   );
   assert.equal((await requireAdmin(req, mock(user))).id, id);
 });
-test("cross-origin mutation rejected; signing tokens high entropy and hashed", () => {
+test("cross-origin mutation rejected", () => {
   assert.throws(
     () =>
       assertOrigin({
@@ -151,12 +88,6 @@ test("cross-origin mutation rejected; signing tokens high entropy and hashed", (
       headers: { origin: "https://www.colonnamedia.com" },
     }),
   );
-  const a = newToken(),
-    b = newToken();
-  assert.notEqual(a, b);
-  assert.equal(a.length, 43);
-  assert.equal(hashToken(a).length, 64);
-  assert.notEqual(hashToken(a), hashToken(b));
 });
 test("unconfigured API fails closed without revealing internals", async () => {
   let status, payload;

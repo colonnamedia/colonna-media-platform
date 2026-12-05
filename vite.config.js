@@ -42,8 +42,6 @@ export default defineConfig({
           ? { review: resolve(rootDir, "review.html") }
           : {}),
         admin: resolve(rootDir, "admin.html"),
-        sign: resolve(rootDir, "sign.html"),
-        "sign-test": resolve(rootDir, "sign-test.html"),
         services: resolve(rootDir, "services.html"),
         work: resolve(rootDir, "work.html"),
         about: resolve(rootDir, "about.html"),

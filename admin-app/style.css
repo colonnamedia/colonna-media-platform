@@ -291,14 +291,6 @@ nav button.selected:before {
   gap: 9px;
   flex-wrap: wrap;
 }
-.agreement-list { display: grid; gap: 14px; }
-.agreement-card { border: 1px solid #e2e6f0; border-radius: 16px; padding: 20px; background: #fff; }
-.agreement-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.agreement-card-head strong { font-size: 16px; }
-.agreement-card-head small { display: block; color: #687188; margin-top: 6px; line-height: 1.5; }
-.agreement-card-actions { align-items: stretch; }
-.agreement-card-actions button { min-height: 40px; }
-@media (max-width: 600px) { .agreement-card { padding: 16px; } .agreement-card-actions button { flex: 1 1 100%; } }
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -732,12 +724,6 @@ fieldset {
   font-size: 13px;
   line-height: 1.9;
 }
-.agreement-preview {
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  padding: 25px;
-  margin-top: 25px;
-}
 .summary-box {
   background: #f5f7fc;
   padding: 22px;
@@ -896,45 +882,6 @@ dd {
   place-content: center;
   text-align: center;
   min-height: 100vh;
-}
-.signing {
-  max-width: 930px;
-  margin: auto;
-  padding: 30px;
-}
-.signing header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 35px;
-}
-.signing article {
-  background: #fff;
-  padding: 45px;
-  border: 1px solid #e1e5ef;
-  border-radius: 18px;
-}
-.signing article h1 {
-  font-size: 32px;
-}
-.signing form {
-  border-top: 1px solid #e3e6ef;
-  margin-top: 40px;
-  padding-top: 25px;
-}
-.signing canvas {
-  width: 100%;
-  height: 150px;
-  touch-action: none;
-  border: 1px solid #cbd3e7;
-  border-radius: 9px;
-  background: #fbfcff;
-}
-.signing footer {
-  padding: 28px;
-  text-align: center;
-  color: #9098ac;
-  font-size: 11px;
 }
 @media (min-width: 1500px) {
   .content {
@@ -1182,21 +1129,6 @@ dd {
   }
   .login-form h2 {
     font-size: 25px;
-  }
-  .signing {
-    padding: 20px 12px;
-  }
-  .signing article {
-    padding: 25px 20px;
-  }
-  .signing article h1 {
-    font-size: 27px;
-  }
-  .signing header {
-    padding: 5px;
-  }
-  .signing header > .muted {
-    font-size: 10px;
   }
   dl {
     grid-template-columns: 1fr;

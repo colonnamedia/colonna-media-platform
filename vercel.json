@@ -60,31 +60,6 @@
       ]
     },
     {
-      "source": "/sign",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow, noarchive"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "no-store"
-        }
-      ]
-    },
-    {
-      "source": "/sign-test",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Cache-Control", "value": "no-store" }
-      ]
-    },
-    {
       "source": "/api/crm",
       "headers": [
         {
@@ -100,28 +75,6 @@
           "value": "no-store"
         }
       ]
-    },
-    {
-      "source": "/api/sign",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow, noarchive"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "no-store"
-        }
-      ]
     }
-  ],
-  "functions": {
-    "api/sign.js": {
-      "includeFiles": "lib/crm/fonts/**"
-    }
-  }
+  ]
 }
