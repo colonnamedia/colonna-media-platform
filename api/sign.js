@@ -13,6 +13,7 @@ import {
 import { signSchema } from "../lib/crm/domain.js";
 import { signedPdf } from "../lib/crm/pdf.js";
 import { verifyTestSigningToken } from "../lib/crm/test-signing.js";
+import { sendApprovedSignedNotice } from "../lib/crm/signed-notice.js";
 export default async function handler(req, res) {
   headers(res);
   try {
@@ -102,6 +103,11 @@ export default async function handler(req, res) {
         ),
         { status: 409 },
       );
+    }
+    try {
+      await sendApprovedSignedNotice(client, a);
+    } catch (noticeError) {
+      console.error("Signed agreement saved; owner notice failed", a.id, noticeError);
     }
     if (a.billing_link_id) {
       const linkResult = await client.from("crm_billing_links")

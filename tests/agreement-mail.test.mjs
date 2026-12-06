@@ -238,3 +238,44 @@ test("client signs without admin login, signed PDF is stored, then Stripe checko
     assert.equal(response.status, 404);
   } finally { globalThis.fetch = originalFetch; await db.close(); }
 });
+
+test("owner signed email is sent only after review and exact approval for this agreement", async () => {
+  const { leadDatabase, configureLeadTests, invoke, TOKEN, OWNER_ID } = await import("./helpers/lead-database.mjs");
+  const { default: crm } = await import("../api/crm.js");
+  const { db } = await import("../lib/crm/server.js");
+  const { sendApprovedSignedNotice } = await import("../lib/crm/signed-notice.js");
+  configureLeadTests();
+  const database = await leadDatabase();
+  const originalFetch = globalThis.fetch;
+  const originalEnv = process.env.VERCEL_ENV;
+  const sent = [];
+  try {
+    await database.database.exec("drop trigger crm_agreement_guard on public.crm_agreements");
+    await database.database.query("insert into public.crm_contacts(id,name,email,business,kind,stage) values($1,'Bud Client','bud@example.test','Example Magazine','client','won')", [OWNER_ID]);
+    await database.database.query("insert into public.crm_jobs(id,contact_id,title,services,mode,status,start_date,end_date,scope,monthly_cents) values($1,$1,'Social media','[\"social-media\"]','recurring','planned','2026-11-17','','Eight posts.',42500)", [OWNER_ID]);
+    await database.database.query("insert into public.crm_agreements(id,contact_id,job_id,title,agreement_date,total_cents,payments,terms,snapshot,status) values($1,$1,$1,$2,'2026-11-17',50000,$3,$4,$5,'issued')", [OWNER_ID, a.snapshot.title, JSON.stringify(a.snapshot.payments), a.snapshot.terms, JSON.stringify(a.snapshot)]);
+    globalThis.fetch = database.fetch;
+    const agreement = { ...a, id: OWNER_ID };
+    const provider = async (_url, options) => { sent.push(JSON.parse(options.body)); return new Response(JSON.stringify({ id: "signed-email-id" }), { status: 200, headers: { "Content-Type": "application/json" } }); };
+    process.env.VERCEL_ENV = "production";
+    assert.equal(await sendApprovedSignedNotice(db(), agreement, provider), false);
+    assert.equal(sent.length, 0);
+    const auth = { authorization: "Bearer " + TOKEN("aal2") };
+    let response = await invoke(crm, { query: { action: "signed-notice-preview" }, body: { id: OWNER_ID }, headers: { authorization: "Bearer " + TOKEN("aal1") } });
+    assert.equal(response.status, 403);
+    response = await invoke(crm, { query: { action: "signed-notice-preview" }, body: { id: OWNER_ID }, headers: auth });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.payload.draft.to, ["colonnamedia@gmail.com"]);
+    const fingerprint = response.payload.fingerprint;
+    response = await invoke(crm, { query: { action: "signed-notice-approve" }, body: { id: OWNER_ID, approved: true, fingerprint: "0".repeat(64) }, headers: auth });
+    assert.equal(response.status, 400);
+    assert.equal(sent.length, 0);
+    response = await invoke(crm, { query: { action: "signed-notice-approve" }, body: { id: OWNER_ID, approved: true, fingerprint }, headers: auth });
+    assert.equal(response.status, 200);
+    assert.equal(sent.length, 0);
+    assert.equal(await sendApprovedSignedNotice(db(), agreement, provider), true);
+    assert.deepEqual(sent[0].to, ["colonnamedia@gmail.com"]);
+    assert.equal(await sendApprovedSignedNotice(db(), agreement, provider), false);
+    assert.equal(sent.length, 1);
+  } finally { globalThis.fetch = originalFetch; process.env.VERCEL_ENV = originalEnv; await database.close(); }
+});

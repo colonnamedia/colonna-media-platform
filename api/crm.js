@@ -80,7 +80,7 @@ export default async function handler(req, res) {
             .limit(5000),
           client.from("crm_billing_links").select("*").order("created_at", { ascending: false }).limit(5000),
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["billing_test_email_accepted", "billing_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
-          client.from("crm_events").select("entity_id,event,created_at").eq("entity", "agreement").in("event", ["client_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
+          client.from("crm_events").select("entity_id,event,created_at").eq("entity", "agreement").in("event", ["client_email_accepted", "signed_notice_approved", "signed_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_templates").select("*").order("key"),
         ]);
@@ -446,6 +446,20 @@ export default async function handler(req, res) {
       return res.status(200).json({
         url: `${process.env.CRM_PUBLIC_ORIGIN || "https://www.colonnamedia.com"}/sign#${token}`,
       });
+    }
+    if (action === "signed-notice-preview" || action === "signed-notice-approve") {
+      const params = z.object({ id: z.string().uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(), approved: z.literal(true).optional() }).parse(input);
+      const a = check(await client.from("crm_agreements").select("*").eq("id", params.id).single());
+      if (!["draft", "issued"].includes(a.status)) throw Object.assign(new Error("This notification can only be approved before signing."), { status: 409 });
+      const draft = agreementMail(a, "signed");
+      const fingerprint = mailFingerprint(draft);
+      if (action === "signed-notice-preview") return res.status(200).json({ draft, fingerprint });
+      if (!params.approved || params.fingerprint !== fingerprint)
+        throw Object.assign(new Error("Review the complete signed notification, sender, and recipient before approving this specific email."), { status: 400 });
+      const previous = check(await client.from("crm_events").select("id").eq("entity", "agreement").eq("entity_id", a.id).eq("event", "signed_notice_approved").limit(1));
+      if (previous.length) throw Object.assign(new Error("Signed notification was already approved for this agreement."), { status: 409 });
+      await audit(client, "agreement", a.id, "signed_notice_approved", actor.id, { fingerprint, from: draft.from, to: draft.to, subject: draft.subject });
+      return res.status(200).json({ approved: true });
     }
     if (action === "mail-preview" || action === "mail-send") {
       const params = z.object({

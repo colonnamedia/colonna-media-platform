@@ -1169,6 +1169,10 @@ function App() {
     setSelected(null);
     setModal({ type: "agreement-mail", value: { agreement, params: { ...params, ...(preview.test_token ? { token: preview.test_token } : {}) }, ...preview } });
   });
+  const reviewSignedNotice = (agreement) => act(async () => {
+    const preview = await request("signed-notice-preview", { id: agreement.id });
+    setModal({ type: "signed-notice", value: { agreement, ...preview } });
+  });
   const prepareAgreementSend = (agreement) => act(async () => {
     const issued = await request("issue", { id: agreement.id });
     await refresh();
@@ -1863,8 +1867,10 @@ function App() {
               <div className="actions agreement-card-actions">
                 <button onClick={() => setModal({ type: "view", value: a })}>Review agreement</button>
                 {a.status === "draft" && <><button onClick={() => setModal({ type: "agreement", value: a })}>Copy as new draft</button><button onClick={() => setModal({ type: "sign-preview", value: a })}>Preview signing page</button><button onClick={() => reviewAgreementMail(a, "test")}>Practice signing</button>{!a.terms_reviewed && a.billing_link_id && <button onClick={() => act(async () => { await request("agreement-review", { id: a.id }); await refresh(); setMessage("Agreement wording confirmed. Next: review the client invitation and approve the send."); })}>Confirm wording reviewed</button>}{a.terms_reviewed && a.billing_link_id && <button className="primary" onClick={() => prepareAgreementSend(a)}>Review and send agreement + payment link</button>}</>}
+                {["draft", "issued"].includes(a.status) && (data.agreement_events.some((e) => e.entity_id === a.id && e.event === "signed_notice_approved") ? <span className="pill green">Signed email approved</span> : <button onClick={() => reviewSignedNotice(a)}>Review signed email notification</button>)}
                 {a.status === "issued" && <button onClick={() => act(async () => { await request("revoke", { id: a.id }); await refresh(); setMessage("Signing link revoked."); })}>Revoke signing link</button>}
                 {a.status === "signed" && a.pdf_path && <button onClick={() => act(async () => download(await request("pdf&id=" + a.id), `signed-agreement-${a.id}.pdf`))}>Download signed PDF</button>}
+                {a.status === "signed" && !data.agreement_events.some((e) => e.entity_id === a.id && e.event === "signed_email_accepted") && <button onClick={() => reviewAgreementMail(a, "signed")}>Review owner notification</button>}
               </div>
             </article>)}</div>
             {!data.agreements.length && <p className="muted">Create a draft for a saved job to begin.</p>}
@@ -2046,6 +2052,7 @@ function App() {
               agreement: "New agreement draft",
               "sign-preview": "Client signing page preview",
               "agreement-mail": "Review agreement invitation",
+              "signed-notice": "Approve signed email notification",
               "agreement-template": "Edit reusable agreement wording",
               view: "Saved agreement record",
               payment: "Record a received payment",
@@ -2104,6 +2111,13 @@ function App() {
                 setModal(null);
                 setMessage(kind === "test" ? "Test accepted for delivery to your inbox. The client was not emailed." : "Agreement invitation accepted for delivery to the client. An owner copy was included.");
               })}>{modal.value.params.kind === "test" ? "Approve and send test to me" : "Approve and send agreement to client"}</button>
+            </div>}
+            {modal.type === "signed-notice" && <div className="mail-review">
+              <p>This exact email will be sent to you once this specific agreement is signed. Approval does not send an email now. If delivery fails, the signed PDF still stays in the CRM and you can review the notice there.</p>
+              <dl><dt>From</dt><dd>{modal.value.draft.from}</dd><dt>To</dt><dd>{modal.value.draft.to.join(", ")}</dd><dt>Reply to</dt><dd>{modal.value.draft.reply_to}</dd><dt>Subject</dt><dd>{modal.value.draft.subject}</dd></dl>
+              <h3>Designed email</h3><iframe className="email-preview-frame" title="Signed notification email design" sandbox="" srcDoc={modal.value.draft.html} />
+              <h3>Complete email text</h3><pre className="mail-body">{modal.value.draft.text}</pre>
+              <button className="primary" disabled={busy} onClick={() => act(async () => { await request("signed-notice-approve", { id: modal.value.agreement.id, fingerprint: modal.value.fingerprint, approved: true }); await refresh(); setModal(null); setMessage("Signed email notification approved for this agreement. It will be sent to your inbox after the client signs."); })}>Approve this email when signed</button>
             </div>}
             {modal.type === "view" && (
               <>
