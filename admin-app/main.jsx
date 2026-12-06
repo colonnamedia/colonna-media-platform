@@ -719,6 +719,7 @@ function AgreementForm({
   templates,
   billingLinks = [],
   onSave,
+  onOpenContact,
   initialJobId = "",
   initial = null,
 }) {
@@ -736,6 +737,8 @@ function AgreementForm({
   const firstJob = useRef(true);
   const job = jobs.find((j) => j.id === jobId);
   const contact = contacts.find((c) => c.id === job?.contact_id);
+  const matchingLinks = billingLinks.filter((link) => link.active && link.job_id === jobId && link.contact_id === job?.contact_id &&
+    (job?.mode === "recurring" ? link.interval === "monthly" && link.amount_cents === job.monthly_cents : link.interval === "one-time" && link.amount_cents === Math.round(total * 100)));
   function generate() {
     if (!job) return;
     const text = draftTerms(job, templates, date);
@@ -763,6 +766,9 @@ function AgreementForm({
     setPayments(paymentPlan(Math.round(total * 100), paymentChoice === "half" ? 50 : 100));
     setReviewed(false);
   }, [total, paymentChoice]);
+  useEffect(() => {
+    setBillingLinkId((current) => matchingLinks.some((link) => link.id === current) ? current : matchingLinks.length === 1 ? matchingLinks[0].id : "");
+  }, [jobId, total, billingLinks]);
   if (!jobs.length)
     return (
       <p>
@@ -826,12 +832,13 @@ function AgreementForm({
         />
       </div>
       <Select
-        label="Stripe checkout after signing"
+        label="Stripe payment link for this agreement *"
+        required
         value={billingLinkId}
         onChange={(e) => { setBillingLinkId(e.target.value); setReviewed(false); }}
-        options={[{ value: "", label: "No payment link — signing only" }, ...billingLinks.filter((link) => link.active && link.job_id === jobId).map((link) => ({ value: link.id, label: `${link.label} · ${money(link.amount_cents)} ${link.interval === "monthly" ? "/ month" : "one time"}` }))]}
+        options={[{ value: "", label: "Choose a matching Stripe link" }, ...matchingLinks.map((link) => ({ value: link.id, label: `${link.label} · ${money(link.amount_cents)} ${link.interval === "monthly" ? "/ month" : "one time"}` }))]}
       />
-      {billingLinkId && <p className="muted">The Stripe checkout button appears only after the signed PDF has been saved. No card is charged by signing.</p>}
+      {billingLinkId ? <p className="muted">This payment link is attached to the agreement. Your client receives one signing invitation; after signing, the same page presents secure Stripe checkout. Signing does not charge a card.</p> : <p className="muted">A matching Stripe link is required before saving and sending an agreement. Create one for this job in the client profile first. {contact && <button type="button" className="text-button" onClick={() => onOpenContact(contact.id)}>Open {contact.name}’s profile <ArrowUpRight size={14} /></button>}</p>}
       {job.mode === "recurring" && (
         <Banner>
           {money(job.monthly_cents)}/month, recurring until cancelled.
@@ -1482,6 +1489,7 @@ function App() {
               {name === "Inquiries" && visibleInquiries.length > 0 && (
                 <span className="nav-count">{visibleInquiries.length}</span>
               )}
+              {name === "Overview" && attention.needsAction.length > 0 && <span className="nav-count" aria-label={`${attention.needsAction.length} jobs need attention`}>{attention.needsAction.length}</span>}
             </button>
           ))}
         </nav>
@@ -1848,13 +1856,13 @@ function App() {
             />
           )}
           {tab === "Agreements" && <section className="panel">
-            <div className="panel-head"><div><h2>Client agreements</h2><p className="muted">One signing link, then Stripe checkout after the signed PDF is saved. Nothing is sent until you review and approve the complete email.</p></div></div>
+            <div className="panel-head"><div><h2>Client agreements</h2><p className="muted">Every agreement sent from here includes a matching Stripe link. Send one invitation: the client signs first, then sees the payment button on the same page. Nothing is emailed until you review and approve the complete message.</p></div></div>
             <div className="agreement-list">{data.agreements.map((a) => <article className="agreement-card" key={a.id}>
               <div className="agreement-card-head"><div><strong>{a.title}</strong><small>{a.snapshot.client.name} · {a.snapshot.agreement_date} · {a.snapshot.job.mode === "recurring" ? `${money(a.snapshot.job.monthly_cents)} / month` : money(a.snapshot.total_cents)}</small></div><span className="pill">{a.status}</span></div>
-              <p className="muted">{a.billing_link_id ? "Stripe checkout attached for after signing" : "No checkout attached — copy as a new draft to attach one"}{a.signed_at ? ` · Signed ${new Date(a.signed_at).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}</p>
+              <p className="muted">{a.billing_link_id ? (() => { const link = data.billing_links.find((p) => p.id === a.billing_link_id); return link ? `Attached payment: ${link.label} · ${money(link.amount_cents)}${link.interval === "monthly" ? " / month" : " one time"} · Stripe button after signing` : "Stripe link needs review"; })() : "Older draft has no checkout — copy as a new draft to attach one"}{a.signed_at ? ` · Signed ${new Date(a.signed_at).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}</p>
               <div className="actions agreement-card-actions">
                 <button onClick={() => setModal({ type: "view", value: a })}>Review agreement</button>
-                {a.status === "draft" && <><button onClick={() => setModal({ type: "agreement", value: a })}>Copy as new draft</button><button onClick={() => setModal({ type: "sign-preview", value: a })}>Preview signing page</button><button onClick={() => reviewAgreementMail(a, "test")}>Practice signing</button>{!a.terms_reviewed && <button onClick={() => act(async () => { await request("agreement-review", { id: a.id }); await refresh(); setMessage("Agreement wording confirmed. Review the client invitation before sending."); })}>Confirm wording reviewed</button>}{a.terms_reviewed && a.billing_link_id && <button className="primary" onClick={() => prepareAgreementSend(a)}>Review client invitation</button>}</>}
+                {a.status === "draft" && <><button onClick={() => setModal({ type: "agreement", value: a })}>Copy as new draft</button><button onClick={() => setModal({ type: "sign-preview", value: a })}>Preview signing page</button><button onClick={() => reviewAgreementMail(a, "test")}>Practice signing</button>{!a.terms_reviewed && a.billing_link_id && <button onClick={() => act(async () => { await request("agreement-review", { id: a.id }); await refresh(); setMessage("Agreement wording confirmed. Next: review the client invitation and approve the send."); })}>Confirm wording reviewed</button>}{a.terms_reviewed && a.billing_link_id && <button className="primary" onClick={() => prepareAgreementSend(a)}>Review and send agreement + payment link</button>}</>}
                 {a.status === "issued" && <button onClick={() => act(async () => { await request("revoke", { id: a.id }); await refresh(); setMessage("Signing link revoked."); })}>Revoke signing link</button>}
                 {a.status === "signed" && a.pdf_path && <button onClick={() => act(async () => download(await request("pdf&id=" + a.id), `signed-agreement-${a.id}.pdf`))}>Download signed PDF</button>}
               </div>
@@ -2068,6 +2076,7 @@ function App() {
               contacts={data.contacts}
               templates={data.templates}
               billingLinks={data.billing_links}
+              onOpenContact={(id) => { setModal(null); setTab("Contacts"); setSelected(id); }}
               initial={modal.value || null}
               onSave={saveAgreement}
             />}
@@ -2075,6 +2084,7 @@ function App() {
             {modal.type === "sign-preview" && <Signing previewRecord={{ snapshot: modal.value.snapshot }} />}
             {modal.type === "agreement-mail" && <div className="mail-review">
               <p>Review this complete message. The client receives a private signing link. The Stripe checkout appears only after the signature and PDF are saved.</p>
+              {(() => { const link = data.billing_links.find((p) => p.id === modal.value.agreement.billing_link_id); return link && <p className="agreement-checkout-summary"><strong>Payment in this flow:</strong> {link.label} · {money(link.amount_cents)}{link.interval === "monthly" ? " / month" : " one time"}. One email carries the signing link; Stripe checkout appears after the client signs.</p>; })()}
               <dl>
                 <dt>From</dt><dd>{modal.value.draft.from}</dd>
                 <dt>To</dt><dd>{modal.value.draft.to.join(", ")}</dd>
@@ -2098,6 +2108,7 @@ function App() {
             {modal.type === "view" && (
               <>
                 <AgreementView snapshot={modal.value.snapshot} />
+                {modal.value.billing_link_id && (() => { const link = data.billing_links.find((p) => p.id === modal.value.billing_link_id); return link && <div className="agreement-checkout-summary"><strong>Payment attached to this agreement</strong><p>{link.label} · {money(link.amount_cents)}{link.interval === "monthly" ? " / month" : " one time"}. The client sees this Stripe checkout after signing. The agreement invitation is the only email in this flow.</p><a href={link.url} target="_blank" rel="noopener noreferrer">Review saved Stripe link <ArrowUpRight size={14} /></a></div>; })()}
                 <p className="muted">
                   Status: {modal.value.status}
                   {modal.value.signed_at
@@ -2107,6 +2118,9 @@ function App() {
                       })
                     : ""}
                 </p>
+                {modal.value.status === "draft" && modal.value.billing_link_id && <div className="actions">
+                  {!modal.value.terms_reviewed ? <button className="primary" disabled={busy} onClick={() => act(async () => { await request("agreement-review", { id: modal.value.id }); await refresh(); setModal(null); setTab("Agreements"); setMessage("Wording confirmed. Next, choose Review and send agreement + payment link."); })}>Confirm wording reviewed</button> : <button className="primary" disabled={busy} onClick={() => prepareAgreementSend(modal.value)}>Review and send agreement + payment link</button>}
+                </div>}
                 <button
                   onClick={() =>
                     act(async () => {
