@@ -467,6 +467,7 @@ export default async function handler(req, res) {
         kind: z.enum(["test", "client", "signed"]),
         token: z.string().max(200).optional(),
         fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+        signed_notice_fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
         approved: z.literal(true).optional(),
       }).parse(input);
       const a = check(await client.from("crm_agreements").select("*").eq("id", params.id).single());
@@ -487,14 +488,24 @@ export default async function handler(req, res) {
       }
       const draft = agreementMail(a, params.kind, signingURL);
       const fingerprint = mailFingerprint(draft);
-      if (action === "mail-preview") return res.status(200).json({ draft, fingerprint, ...(params.kind === "test" ? { test_token: signingURL.split("#")[1] } : {}) });
+      const signedNotice = params.kind === "client" ? agreementMail(a, "signed") : null;
+      const signedNoticeFingerprint = signedNotice ? mailFingerprint(signedNotice) : null;
+      if (action === "mail-preview") return res.status(200).json({ draft, fingerprint, ...(signedNotice ? { signed_notice: signedNotice, signed_notice_fingerprint: signedNoticeFingerprint } : {}), ...(params.kind === "test" ? { test_token: signingURL.split("#")[1] } : {}) });
       if (!params.approved || params.fingerprint !== fingerprint)
         throw Object.assign(new Error("Review the full email, recipients, and sending account before approving this send."), { status: 400 });
+      if (signedNotice && params.signed_notice_fingerprint !== signedNoticeFingerprint)
+        throw Object.assign(new Error("Review and approve the exact owner notification along with this client invitation."), { status: 400 });
       if (process.env.VERCEL_ENV !== "production" || !process.env.RESEND_API_KEY)
         throw Object.assign(new Error("Agreement email delivery is unavailable in this environment"), { status: 503 });
       if (params.kind !== "test") {
         const previous = check(await client.from("crm_events").select("id").eq("entity_id", a.id).eq("event", `${params.kind}_email_accepted`).limit(1));
         if (previous.length) throw Object.assign(new Error("This email was already accepted for delivery. Refresh the agreement record."), { status: 409 });
+      }
+      if (signedNotice) {
+        const existingNotice = check(await client.from("crm_events").select("id,details").eq("entity", "agreement").eq("entity_id", a.id).eq("event", "signed_notice_approved").limit(1));
+        if (!existingNotice.length) await audit(client, "agreement", a.id, "signed_notice_approved", actor.id, { fingerprint: signedNoticeFingerprint, from: signedNotice.from, to: signedNotice.to, subject: signedNotice.subject });
+        else if (existingNotice[0].details?.fingerprint !== signedNoticeFingerprint)
+          throw Object.assign(new Error("The owner notification changed. Refresh and review before sending."), { status: 409 });
       }
       const sent = await fetch("https://api.resend.com/emails", {
         method: "POST",

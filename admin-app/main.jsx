@@ -2104,13 +2104,20 @@ function App() {
               <iframe className="email-preview-frame" title="Complete agreement email design" sandbox="" srcDoc={modal.value.draft.html} />
               <h3>Complete email text</h3>
               <pre className="mail-body">{modal.value.draft.text}</pre>
+              {modal.value.params.kind === "client" && modal.value.signed_notice && <section className="mail-review" aria-label="Email to you after signing">
+                <h3>Email to you after the client signs</h3>
+                <p>Approving this invitation also approves this exact notification for this agreement. It sends only after the signed PDF is saved. Stripe payment is checked separately.</p>
+                <dl><dt>From</dt><dd>{modal.value.signed_notice.from}</dd><dt>To</dt><dd>{modal.value.signed_notice.to.join(", ")}</dd><dt>Reply to</dt><dd>{modal.value.signed_notice.reply_to}</dd><dt>Subject</dt><dd>{modal.value.signed_notice.subject}</dd></dl>
+                <h3>Designed notification</h3><iframe className="email-preview-frame" title="Signed notification email design" sandbox="" srcDoc={modal.value.signed_notice.html} />
+                <h3>Complete notification text</h3><pre className="mail-body">{modal.value.signed_notice.text}</pre>
+              </section>}
               <button className="primary" disabled={busy} onClick={() => act(async () => {
                 const kind = modal.value.params.kind;
-                await request("mail-send", { ...modal.value.params, fingerprint: modal.value.fingerprint, approved: true });
+                await request("mail-send", { ...modal.value.params, fingerprint: modal.value.fingerprint, ...(kind === "client" ? { signed_notice_fingerprint: modal.value.signed_notice_fingerprint } : {}), approved: true });
                 await refresh();
                 setModal(null);
-                setMessage(kind === "test" ? "Test accepted for delivery to your inbox. The client was not emailed." : "Agreement invitation accepted for delivery to the client. An owner copy was included.");
-              })}>{modal.value.params.kind === "test" ? "Approve and send test to me" : "Approve and send agreement to client"}</button>
+                setMessage(kind === "test" ? "Test accepted for delivery to your inbox. The client was not emailed." : "Agreement invitation accepted for delivery to the client. An owner copy was included. The reviewed signed notification will send after signing.");
+              })}>{modal.value.params.kind === "test" ? "Approve and send test to me" : modal.value.params.kind === "client" ? "Approve both emails and send agreement" : "Approve and send owner notification"}</button>
             </div>}
             {modal.type === "signed-notice" && <div className="mail-review">
               <p>This exact email will be sent to you once this specific agreement is signed. Approval does not send an email now. If delivery fails, the signed PDF still stays in the CRM and you can review the notice there.</p>

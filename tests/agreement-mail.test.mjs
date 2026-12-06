@@ -91,12 +91,16 @@ test("owner-reviewed test and client emails require AAL2, exact draft approval a
     assert.equal(response.status, 200);
     const clientPreview = response.payload;
     assert.deepEqual(clientPreview.draft.bcc, ["colonnamedia@gmail.com"]);
+    assert.deepEqual(clientPreview.signed_notice.to, ["colonnamedia@gmail.com"]);
     assert.equal(sent.length, 1);
     response = await invoke(crm, { query: { action: "mail-send" }, body: { id: OWNER_ID, kind: "client", token: liveToken, approved: true, fingerprint: clientPreview.fingerprint }, headers: auth });
+    assert.equal(response.status, 400);
+    assert.equal(sent.length, 1);
+    response = await invoke(crm, { query: { action: "mail-send" }, body: { id: OWNER_ID, kind: "client", token: liveToken, approved: true, fingerprint: clientPreview.fingerprint, signed_notice_fingerprint: clientPreview.signed_notice_fingerprint }, headers: auth });
     assert.equal(response.status, 200);
     assert.deepEqual(sent[1].to, ["bud@example.test"]);
     assert.deepEqual(sent[1].bcc, ["colonnamedia@gmail.com"]);
-    response = await invoke(crm, { query: { action: "mail-send" }, body: { id: OWNER_ID, kind: "client", token: liveToken, approved: true, fingerprint: clientPreview.fingerprint }, headers: auth });
+    response = await invoke(crm, { query: { action: "mail-send" }, body: { id: OWNER_ID, kind: "client", token: liveToken, approved: true, fingerprint: clientPreview.fingerprint, signed_notice_fingerprint: clientPreview.signed_notice_fingerprint }, headers: auth });
     assert.equal(response.status, 409);
     assert.equal(sent.length, 2);
     await db.database.query("update public.crm_agreements set status='signed',signed_at=now(),pdf_path=$2 where id=$1", [OWNER_ID, `${OWNER_ID}/signed.pdf`]);
@@ -110,6 +114,7 @@ test("owner-reviewed test and client emails require AAL2, exact draft approval a
     assert.equal(sent[2].bcc, undefined);
     const events = await db.database.query("select event from public.crm_events where entity_id=$1", [OWNER_ID]);
     assert(events.rows.some((e) => e.event === "client_email_accepted"));
+    assert(events.rows.some((e) => e.event === "signed_notice_approved"));
     assert(events.rows.some((e) => e.event === "signed_email_accepted"));
   } finally {
     globalThis.fetch = originalFetch;
