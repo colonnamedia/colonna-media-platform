@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     const client = db();
     const actor = await requireAdmin(req, client);
     if (action === "list" && req.method === "GET") {
-      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, followupEvents, templates] =
+      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates] =
         await Promise.all([
           allRows(client, "crm_contacts").then((data) => ({ data })),
           client
@@ -80,6 +80,7 @@ export default async function handler(req, res) {
             .limit(5000),
           client.from("crm_billing_links").select("*").order("created_at", { ascending: false }).limit(5000),
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["billing_test_email_accepted", "billing_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
+          client.from("crm_events").select("entity_id,event,created_at").eq("entity", "agreement").in("event", ["client_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_templates").select("*").order("key"),
         ]);
@@ -91,6 +92,7 @@ export default async function handler(req, res) {
         payments: check(payments),
         billing_links: check(billingLinks),
         billing_events: check(billingEvents),
+        agreement_events: check(agreementEvents),
         followup_events: check(followupEvents),
         templates: check(templates),
       });

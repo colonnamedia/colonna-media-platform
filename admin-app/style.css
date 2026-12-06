@@ -376,6 +376,24 @@ nav button.selected:before {
   border-radius: 14px;
   overflow: hidden;
 }
+.attention-panel { margin-bottom: 24px; border-color: #cbd8f4; box-shadow: 0 12px 30px rgba(36, 73, 152, .06); }
+.attention-panel .panel-head { background: #f5f8ff; }
+.attention-panel .panel-head .eyebrow { margin: 0 0 6px; color: #3159d9; }
+.attention-panel .panel-head h2 { font-size: 19px; }
+.attention-count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; margin-left: 7px; border-radius: 99px; background: #3159d9; color: white; font: 700 12px Manrope, sans-serif; vertical-align: middle; }
+.attention-item { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 24px; border-top: 1px solid #edf1f8; }
+.attention-item > div { min-width: 0; }
+.attention-item strong { display: block; color: #171c38; font-size: 15px; }
+.attention-item span { display: block; margin-top: 3px; color: #69738b; font-size: 12px; }
+.attention-item p { margin: 11px 0 3px; font-size: 14px; font-weight: 700; color: #2449a3; }
+.attention-item small { color: #59667f; line-height: 1.5; }
+.attention-item button, .attention-waiting button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex-shrink: 0; border: 1px solid #c9d5ee; border-radius: 9px; padding: 10px 14px; background: #fff; color: #2449a3; font-weight: 700; cursor: pointer; }
+.attention-item button:hover, .attention-waiting button:hover { background: #edf3ff; }
+.attention-item button:focus-visible, .attention-waiting button:focus-visible { outline: 3px solid #3159d9; outline-offset: 2px; }
+.attention-empty { padding: 10px 24px 24px; color: #69738b; }
+.attention-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid #edf1f8; padding: 16px 24px; font-size: 12px; }
+.attention-waiting button { font-size: 12px; padding: 7px 10px; }
+@media (max-width: 650px) { .attention-item { align-items: stretch; flex-direction: column; gap: 14px; padding: 18px; } .attention-item button { width: 100%; } .attention-panel .panel-head { padding: 18px; } .attention-empty, .attention-waiting { padding-inline: 18px; } }
 .panel-head {
   display: flex;
   align-items: center;

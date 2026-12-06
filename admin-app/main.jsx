@@ -38,6 +38,7 @@ import AttributionReport, {
 import LinksEditor from "./LinksEditor.jsx";
 import { attributionSource } from "../lib/lead/attribution.js";
 import { FOLLOWUP_TEMPLATES } from "../lib/crm/followup-content.js";
+import { jobAttention } from "../lib/crm/attention.js";
 let auth;
 const empty = {
   contacts: [],
@@ -47,6 +48,7 @@ const empty = {
   payments: [],
   billing_links: [],
   billing_events: [],
+  agreement_events: [],
   templates: [],
   followup_events: [],
 };
@@ -1195,6 +1197,7 @@ function App() {
   const visibleContacts = data.contacts.filter((c) => !c.archived_at);
   const visibleInquiries = data.inquiries.filter((i) => !i.archived_at);
   const activeJobs = data.jobs.filter((j) => isActiveJob(j));
+  const attention = jobAttention(data, today);
   const recentSince = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const serviceMix = Object.entries(SERVICES)
     .map(([key, label]) => ({
@@ -1570,6 +1573,18 @@ function App() {
           {busy && <p role="status">Saving…</p>}
           {tab === "Overview" && (
             <>
+              <section className="panel attention-panel" aria-labelledby="attention-title">
+                <div className="panel-head"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2 id="attention-title">Needs attention <span className="attention-count">{attention.needsAction.length}</span></h2></div><button className="text-button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh status</button></div>
+                {attention.needsAction.length ? attention.needsAction.map((item) => <div className="attention-item" key={item.job.id}>
+                  <div><strong>{item.contact.business || item.contact.name}</strong><span>{item.job.title}</span><p>{item.title}</p><small>{item.detail}</small></div>
+                  <button onClick={() => {
+                    if (item.kind === "verify-payment" || item.kind === "send-payment-link") { setTab("Contacts"); setSelected(item.contact.id); }
+                    else if (item.kind === "send-invitation" || (item.kind === "review-agreement" && item.agreement.terms_reviewed)) prepareAgreementSend(item.agreement);
+                    else { setTab("Agreements"); setModal({ type: item.kind === "attach-link" ? "agreement" : "view", value: item.agreement }); }
+                  }}>{item.action} <ArrowUpRight size={15} /></button>
+                </div>) : <p className="attention-empty">No saved job actions need attention right now.</p>}
+                {attention.waiting.length > 0 && <div className="attention-waiting"><strong>Waiting on clients</strong>{attention.waiting.map((item) => <button key={item.job.id} onClick={() => { setTab("Agreements"); setModal({ type: "view", value: item.agreement }); }}>{item.contact.business || item.contact.name} · Awaiting signature <ArrowUpRight size={14} /></button>)}</div>}
+              </section>
               <div className="stats">
                 {stats.map(([label, value, desc], i) => (
                   <article key={label}>
