@@ -53,6 +53,9 @@ export async function leadDatabase() {
   await database.exec(
     await fs.readFile(new URL("../../database/crm-agreement-checkout.sql", import.meta.url), "utf8"),
   );
+  await database.exec(
+    await fs.readFile(new URL("../../database/crm-email-delivery.sql", import.meta.url), "utf8"),
+  );
   await database.exec("grant usage on schema public to service_role;");
   const state = { externalRequests: [], failDatabase: false };
   const reply = (body, status = 200) =>
@@ -120,7 +123,8 @@ export async function leadDatabase() {
         );
         let sql;
         if (options.method === "POST") {
-          sql = `insert into public.${table}(${keys.join(",")}) values(${keys.map((_, i) => "$" + (i + 1)).join(",")}) returning *`;
+          const ignoreDuplicate = table === "crm_email_delivery_events" && target.searchParams.get("on_conflict") === "webhook_id" && new Headers(options.headers).get("Prefer")?.includes("ignore-duplicates");
+          sql = `insert into public.${table}(${keys.join(",")}) values(${keys.map((_, i) => "$" + (i + 1)).join(",")})${ignoreDuplicate ? " on conflict (webhook_id) do nothing" : ""} returning *`;
         } else {
           const id = target.searchParams.get("id")?.replace(/^eq\./, "");
           values.push(id);

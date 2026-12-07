@@ -39,6 +39,7 @@ import LinksEditor from "./LinksEditor.jsx";
 import { attributionSource } from "../lib/lead/attribution.js";
 import { FOLLOWUP_TEMPLATES } from "../lib/crm/followup-content.js";
 import { jobAttention } from "../lib/crm/attention.js";
+import { outgoingEmailEvents, activeDeliveryIssues, emailDelivery } from "../lib/crm/email-delivery.js";
 let auth;
 const empty = {
   contacts: [],
@@ -51,6 +52,7 @@ const empty = {
   agreement_events: [],
   templates: [],
   followup_events: [],
+  delivery_events: [],
 };
 const escapeCSV = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
 async function request(action, data) {
@@ -1122,9 +1124,11 @@ function App() {
   useEffect(() => {
     if (!ready) return;
     const updateOnReturn = () => { if (document.visibilityState === "visible") refresh().catch(() => {}); };
+    const timer = window.setInterval(updateOnReturn, 60000);
     window.addEventListener("focus", updateOnReturn);
     document.addEventListener("visibilitychange", updateOnReturn);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener("focus", updateOnReturn);
       document.removeEventListener("visibilitychange", updateOnReturn);
     };
@@ -1209,6 +1213,8 @@ function App() {
   const visibleInquiries = data.inquiries.filter((i) => !i.archived_at);
   const activeJobs = data.jobs.filter((j) => isActiveJob(j));
   const attention = jobAttention(data, today);
+  const outgoing = outgoingEmailEvents(data);
+  const deliveryIssues = activeDeliveryIssues(outgoing);
   const recentSince = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const serviceMix = Object.entries(SERVICES)
     .map(([key, label]) => ({
@@ -1493,7 +1499,7 @@ function App() {
               {name === "Inquiries" && visibleInquiries.length > 0 && (
                 <span className="nav-count">{visibleInquiries.length}</span>
               )}
-              {name === "Overview" && attention.needsAction.length > 0 && <span className="nav-count" aria-label={`${attention.needsAction.length} jobs need attention`}>{attention.needsAction.length}</span>}
+              {name === "Overview" && attention.needsAction.length + deliveryIssues.length > 0 && <span className="nav-count" aria-label={`${attention.needsAction.length + deliveryIssues.length} items need attention`}>{attention.needsAction.length + deliveryIssues.length}</span>}
             </button>
           ))}
         </nav>
@@ -1585,6 +1591,11 @@ function App() {
           {busy && <p role="status">Saving…</p>}
           {tab === "Overview" && (
             <>
+              <section className="panel attention-panel" aria-labelledby="email-status-title" aria-live="polite">
+                <div className="panel-head"><div><p className="eyebrow">OUTGOING EMAIL</p><h2 id="email-status-title">Delivery status {deliveryIssues.length > 0 && <span className="attention-count">{deliveryIssues.length} need attention</span>}</h2></div><button className="text-button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh delivery</button></div>
+                {deliveryIssues.map((item, index) => <div className="attention-item" key={`${item.kind}-${item.entity_id}-${index}`} role="alert"><div><strong>{item.details?.subject || (item.kind === "agreement" ? data.agreements.find((a) => a.id === item.entity_id)?.title : data.contacts.find((c) => c.id === item.entity_id)?.business) || "Outgoing email"}</strong><span>To {item.details?.to?.join(", ") || "recipient"}</span><p>{item.delivery.label}</p><small>{item.delivery.reason || "Check the address and the provider's delivery details before retrying."}</small></div><button onClick={() => { setTab(item.kind === "agreement" ? "Agreements" : "Contacts"); if (item.kind !== "agreement") setSelected(item.entity_id); }}>Review record <ArrowUpRight size={15} /></button></div>)}
+                <div className="email-delivery-history"><strong>Recent messages</strong>{outgoing.slice(0, 8).map((item, index) => <p key={`${item.kind}-${item.created_at}-${index}`}><span>{new Date(item.delivery.at).toLocaleString("en-US", { timeZone: "America/New_York" })}</span> · {item.details?.subject || item.kind} · {item.details?.to?.[0] || "recipient"} · <strong>{item.delivery.label}</strong></p>)}{!outgoing.length && <p>No CRM emails recorded yet.</p>}</div>
+              </section>
               <section className="panel attention-panel" aria-labelledby="attention-title">
                 <div className="panel-head"><div><p className="eyebrow">YOUR NEXT STEPS</p><h2 id="attention-title">Needs attention <span className="attention-count">{attention.needsAction.length}</span></h2></div><button className="text-button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh status</button></div>
                 {attention.needsAction.length ? attention.needsAction.map((item) => <div className="attention-item" key={item.job.id}>
@@ -1864,11 +1875,13 @@ function App() {
             <div className="agreement-list">{data.agreements.map((a) => <article className="agreement-card" key={a.id}>
               <div className="agreement-card-head"><div><strong>{a.title}</strong><small>{a.snapshot.client.name} · {a.snapshot.agreement_date} · {a.snapshot.job.mode === "recurring" ? `${money(a.snapshot.job.monthly_cents)} / month` : money(a.snapshot.total_cents)}</small></div><span className="pill">{a.status}</span></div>
               <p className="muted">{a.billing_link_id ? (() => { const link = data.billing_links.find((p) => p.id === a.billing_link_id); return link ? `Attached payment: ${link.label} · ${money(link.amount_cents)}${link.interval === "monthly" ? " / month" : " one time"} · Stripe button after signing` : "Stripe link needs review"; })() : "Older draft has no checkout — copy as a new draft to attach one"}{a.signed_at ? ` · Signed ${new Date(a.signed_at).toLocaleString("en-US", { timeZone: "America/New_York" })}` : ""}</p>
+              {data.agreement_events.filter((e) => e.entity_id === a.id && ["client_email_accepted", "client_email_failed", "signed_email_accepted", "signed_email_failed"].includes(e.event)).slice(0, 4).map((event, index) => { const delivery = emailDelivery(event, data.delivery_events); return <p className="email-status-line" key={`${event.created_at}-${index}`}><strong>{event.event.startsWith("signed") ? "Owner notification" : "Client invitation"}:</strong> {delivery.label} · {new Date(delivery.at).toLocaleString("en-US", { timeZone: "America/New_York" })}{delivery.reason && ` · ${delivery.reason}`}</p>; })}
               <div className="actions agreement-card-actions">
                 <button onClick={() => setModal({ type: "view", value: a })}>Review agreement</button>
                 {a.status === "draft" && <><button onClick={() => setModal({ type: "agreement", value: a })}>Copy as new draft</button><button onClick={() => setModal({ type: "sign-preview", value: a })}>Preview signing page</button><button onClick={() => reviewAgreementMail(a, "test")}>Practice signing</button>{!a.terms_reviewed && a.billing_link_id && <button onClick={() => act(async () => { await request("agreement-review", { id: a.id }); await refresh(); setMessage("Agreement wording confirmed. Next: review the client invitation and approve the send."); })}>Confirm wording reviewed</button>}{a.terms_reviewed && a.billing_link_id && <button className="primary" onClick={() => prepareAgreementSend(a)}>Review and send agreement + payment link</button>}</>}
                 {["draft", "issued"].includes(a.status) && (data.agreement_events.some((e) => e.entity_id === a.id && e.event === "signed_notice_approved") ? <span className="pill green">Signed email approved</span> : <button onClick={() => reviewSignedNotice(a)}>Review signed email notification</button>)}
                 {a.status === "issued" && <button onClick={() => act(async () => { await request("revoke", { id: a.id }); await refresh(); setMessage("Signing link revoked."); })}>Revoke signing link</button>}
+                {a.status === "issued" && !data.agreement_events.some((e) => e.entity_id === a.id && e.event === "client_email_accepted") && <button className="primary" onClick={() => prepareAgreementSend(a)}>Review and send invitation</button>}
                 {a.status === "signed" && a.pdf_path && <button onClick={() => act(async () => download(await request("pdf&id=" + a.id), `signed-agreement-${a.id}.pdf`))}>Download signed PDF</button>}
                 {a.status === "signed" && !data.agreement_events.some((e) => e.entity_id === a.id && e.event === "signed_email_accepted") && <button onClick={() => reviewAgreementMail(a, "signed")}>Review owner notification</button>}
               </div>
@@ -2235,6 +2248,7 @@ function App() {
               (a) => a.contact_id === selected,
             )}
             followupEvents={data.followup_events.filter((e) => e.entity_id === selected)}
+            deliveryEvents={data.delivery_events}
             payments={data.payments.filter((p) => p.contact_id === selected)}
             billingLinks={data.billing_links.filter((p) => p.contact_id === selected)}
             billingEvents={data.billing_events.filter((e) => e.entity_id === selected)}
@@ -2297,6 +2311,7 @@ function Profile({
   jobs,
   agreements,
   followupEvents = [],
+  deliveryEvents = [],
   payments,
   billingLinks = [],
   billingEvents = [],
@@ -2327,7 +2342,7 @@ function Profile({
           Add job
         </button>
       </div>
-      {followupEvents.length > 0 && <section aria-label="Follow-up email activity"><h3>Follow-up emails</h3>{followupEvents.slice(0, 8).map((event, index) => <p className="muted" key={`${event.created_at}-${index}`}>{new Date(event.created_at).toLocaleString("en-US", { timeZone: "America/New_York" })} · {FOLLOWUP_TEMPLATES[event.details?.service]?.label || "Follow-up"} · {event.event === "followup_test_email_accepted" ? "Test accepted for delivery to owner" : "Accepted for delivery to contact"}</p>)}</section>}
+      {followupEvents.length > 0 && <section aria-label="Follow-up email activity"><h3>Follow-up emails</h3>{followupEvents.slice(0, 8).map((event, index) => { const delivery = emailDelivery(event, deliveryEvents); return <p className="muted" key={`${event.created_at}-${index}`}>{new Date(delivery.at).toLocaleString("en-US", { timeZone: "America/New_York" })} · {FOLLOWUP_TEMPLATES[event.details?.service]?.label || "Follow-up"} · {delivery.label}{delivery.reason && ` · ${delivery.reason}`}</p>; })}</section>}
       <h3>Notes</h3>
       <p className="terms">{c.notes || "No notes yet."}</p>
       <h3>Inquiry sources &amp; campaigns</h3>
@@ -2386,7 +2401,7 @@ function Profile({
             {link.active && <><button onClick={() => reviewBilling(link, "test")}>Review test email</button><button className="primary" onClick={() => reviewBilling(link, "client")}>Review email to {c.name}</button></>}
             <button onClick={() => toggleBillingLink(link)}>{link.active ? "Hide link" : "Show link"}</button>
           </div>
-          {billingEvents.filter((e) => e.details?.billing_link_id === link.id).slice(0, 5).map((e, index) => <p className="muted" key={`${e.created_at}-${index}`}>{new Date(e.created_at).toLocaleString("en-US", { timeZone: "America/New_York" })} · {e.event === "billing_test_email_accepted" ? "Test accepted for owner delivery" : "Client email accepted for delivery"}</p>)}
+          {billingEvents.filter((e) => e.details?.billing_link_id === link.id).slice(0, 5).map((e, index) => { const delivery = emailDelivery(e, deliveryEvents); return <p className="muted" key={`${e.created_at}-${index}`}>{new Date(delivery.at).toLocaleString("en-US", { timeZone: "America/New_York" })} · {e.event.includes("test") ? "Owner test" : "Client email"} · {delivery.label}{delivery.reason && ` · ${delivery.reason}`}</p>; })}
         </div>)}
         {!billingLinks.length && <p className="muted">No Stripe link attached to this contact yet.</p>}
       </section>

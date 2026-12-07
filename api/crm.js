@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     const client = db();
     const actor = await requireAdmin(req, client);
     if (action === "list" && req.method === "GET") {
-      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates] =
+      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates, deliveryEvents] =
         await Promise.all([
           allRows(client, "crm_contacts").then((data) => ({ data })),
           client
@@ -79,10 +79,11 @@ export default async function handler(req, res) {
             .order("created_at", { ascending: false })
             .limit(5000),
           client.from("crm_billing_links").select("*").order("created_at", { ascending: false }).limit(5000),
-          client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["billing_test_email_accepted", "billing_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
-          client.from("crm_events").select("entity_id,event,created_at").eq("entity", "agreement").in("event", ["client_email_accepted", "signed_notice_approved", "signed_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
-          client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted"]).order("created_at", { ascending: false }).limit(5000),
+          client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["billing_test_email_accepted", "billing_email_accepted", "billing_test_email_failed", "billing_email_failed"]).order("created_at", { ascending: false }).limit(5000),
+          client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "agreement").in("event", ["client_email_accepted", "client_email_failed", "signed_notice_approved", "signed_email_accepted", "signed_email_failed"]).order("created_at", { ascending: false }).limit(5000),
+          client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted", "followup_test_email_failed", "followup_email_failed"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_templates").select("*").order("key"),
+          client.from("crm_email_delivery_events").select("provider_id,recipient,event,occurred_at,reason").order("occurred_at", { ascending: false }).limit(1000),
         ]);
       return res.status(200).json({
         contacts: check(contacts),
@@ -95,6 +96,7 @@ export default async function handler(req, res) {
         agreement_events: check(agreementEvents),
         followup_events: check(followupEvents),
         templates: check(templates),
+        delivery_events: check(deliveryEvents),
       });
     }
     if (action === "links" && req.method === "GET") {
@@ -250,13 +252,20 @@ export default async function handler(req, res) {
       if (action === "billing-preview") return res.status(200).json({ draft, fingerprint });
       if (!params.approved || params.fingerprint !== fingerprint) throw Object.assign(new Error("Review the complete email, sender, and recipients before approving this send."), { status: 400 });
       if (process.env.VERCEL_ENV !== "production" || !process.env.RESEND_API_KEY) throw Object.assign(new Error("Billing email delivery is unavailable in this environment"), { status: 503 });
-      const sent = await fetch("https://api.resend.com/emails", {
+      let sent;
+      try { sent = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `billing-${link.id}-${params.kind}-${fingerprint}` },
         body: JSON.stringify({ ...draft, ...(draft.bcc.length ? {} : { bcc: undefined }) }),
-      });
+      }); } catch {
+        await audit(client, "contact", contact.id, params.kind === "test" ? "billing_test_email_failed" : "billing_email_failed", actor.id, { billing_link_id: link.id, to: draft.to, subject: draft.subject });
+        throw Object.assign(new Error("Email provider could not be reached. Please retry."), { status: 502 });
+      }
       const result = await sent.json().catch(() => ({}));
-      if (!sent.ok || !result.id) throw Object.assign(new Error("Email provider did not accept this email. Check the draft and retry."), { status: 502 });
+      if (!sent.ok || !result.id) {
+        await audit(client, "contact", contact.id, params.kind === "test" ? "billing_test_email_failed" : "billing_email_failed", actor.id, { billing_link_id: link.id, to: draft.to, subject: draft.subject, provider_status: sent.status });
+        throw Object.assign(new Error("Email provider did not accept this email. Check the draft and retry."), { status: 502 });
+      }
       try {
         await audit(client, "contact", contact.id, params.kind === "test" ? "billing_test_email_accepted" : "billing_email_accepted", actor.id, { billing_link_id: link.id, stripe_link_id: link.stripe_link_id, provider_id: result.id, to: draft.to, bcc: draft.bcc, subject: draft.subject });
       } catch (error) {
@@ -282,13 +291,20 @@ export default async function handler(req, res) {
         throw Object.assign(new Error("Review the full follow-up email, recipients, and sending account before approving this send."), { status: 400 });
       if (process.env.VERCEL_ENV !== "production" || !process.env.RESEND_API_KEY)
         throw Object.assign(new Error("Follow-up email delivery is unavailable in this environment"), { status: 503 });
-      const sent = await fetch("https://api.resend.com/emails", {
+      let sent;
+      try { sent = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...(params.kind === "client" ? { "Idempotency-Key": `followup-${contact.id}-${params.service}-${fingerprint}` } : {}) },
         body: JSON.stringify({ ...draft, ...(draft.bcc.length ? {} : { bcc: undefined }) }),
-      });
+      }); } catch {
+        await audit(client, "contact", contact.id, params.kind === "test" ? "followup_test_email_failed" : "followup_email_failed", actor.id, { service: params.service, to: draft.to, subject: draft.subject });
+        throw Object.assign(new Error("Email provider could not be reached. Please retry."), { status: 502 });
+      }
       const result = await sent.json().catch(() => ({}));
-      if (!sent.ok || !result.id) throw Object.assign(new Error("Email provider did not accept this follow-up. Check the draft and retry."), { status: 502 });
+      if (!sent.ok || !result.id) {
+        await audit(client, "contact", contact.id, params.kind === "test" ? "followup_test_email_failed" : "followup_email_failed", actor.id, { service: params.service, to: draft.to, subject: draft.subject, provider_status: sent.status });
+        throw Object.assign(new Error("Email provider did not accept this follow-up. Check the draft and retry."), { status: 502 });
+      }
       try {
         await audit(client, "contact", contact.id, params.kind === "test" ? "followup_test_email_accepted" : "followup_email_accepted", actor.id, {
           provider_id: result.id, service: params.service, to: draft.to, bcc: draft.bcc, subject: draft.subject,
@@ -507,13 +523,20 @@ export default async function handler(req, res) {
         else if (existingNotice[0].details?.fingerprint !== signedNoticeFingerprint)
           throw Object.assign(new Error("The owner notification changed. Refresh and review before sending."), { status: 409 });
       }
-      const sent = await fetch("https://api.resend.com/emails", {
+      let sent;
+      try { sent = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", ...(params.kind === "test" ? {} : { "Idempotency-Key": `agreement-${params.kind}-${a.id}-${fingerprint}` }) },
         body: JSON.stringify({ ...draft, ...(draft.bcc.length ? {} : { bcc: undefined }) }),
-      });
+      }); } catch {
+        await audit(client, "agreement", a.id, `${params.kind}_email_failed`, actor.id, { to: draft.to, subject: draft.subject });
+        throw Object.assign(new Error("Email provider could not be reached. Please retry."), { status: 502 });
+      }
       const result = await sent.json().catch(() => ({}));
-      if (!sent.ok || !result.id) throw Object.assign(new Error("Email provider did not accept this email. Check the draft and retry."), { status: 502 });
+      if (!sent.ok || !result.id) {
+        await audit(client, "agreement", a.id, `${params.kind}_email_failed`, actor.id, { to: draft.to, subject: draft.subject, provider_status: sent.status });
+        throw Object.assign(new Error("Email provider did not accept this email. Check the draft and retry."), { status: 502 });
+      }
       try {
         await audit(client, "agreement", a.id, `${params.kind}_email_accepted`, actor.id, {
           provider_id: result.id, to: draft.to, bcc: draft.bcc,

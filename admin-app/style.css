@@ -390,6 +390,11 @@ nav button.selected:before {
 .attention-item button, .attention-waiting button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex-shrink: 0; border: 1px solid #c9d5ee; border-radius: 9px; padding: 10px 14px; background: #fff; color: #2449a3; font-weight: 700; cursor: pointer; }
 .attention-item button:hover, .attention-waiting button:hover { background: #edf3ff; }
 .attention-item button:focus-visible, .attention-waiting button:focus-visible { outline: 3px solid #3159d9; outline-offset: 2px; }
+.email-delivery-history { padding: 18px 24px; border-top: 1px solid #edf1f8; }
+.email-delivery-history > strong { display: block; margin-bottom: 10px; }
+.email-delivery-history p { margin: 9px 0; color: #47516a; line-height: 1.5; overflow-wrap: anywhere; }
+.email-delivery-history p span { white-space: nowrap; }
+.email-status-line { font-size: 13px; line-height: 1.5; color: #364361; overflow-wrap: anywhere; }
 .attention-empty { padding: 10px 24px 24px; color: #69738b; }
 .attention-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid #edf1f8; padding: 16px 24px; font-size: 12px; }
 .attention-waiting button { font-size: 12px; padding: 7px 10px; }
