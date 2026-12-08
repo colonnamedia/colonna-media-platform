@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     const client = db();
     const actor = await requireAdmin(req, client);
     if (action === "list" && req.method === "GET") {
-      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates, deliveryEvents] =
+      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates, deliveryEvents, stripeTransactions] =
         await Promise.all([
           allRows(client, "crm_contacts").then((data) => ({ data })),
           client
@@ -84,6 +84,7 @@ export default async function handler(req, res) {
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted", "followup_test_email_failed", "followup_email_failed"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_templates").select("*").order("key"),
           client.from("crm_email_delivery_events").select("provider_id,recipient,event,occurred_at,reason").order("occurred_at", { ascending: false }).limit(1000),
+          client.from("crm_stripe_transactions").select("id,stripe_account_id,source_type,source_id,billing_link_id,contact_id,job_id,stripe_customer_id,subscription_id,amount_cents,currency,occurred_at").order("occurred_at", { ascending: false }).limit(5000),
         ]);
       return res.status(200).json({
         contacts: check(contacts),
@@ -97,6 +98,7 @@ export default async function handler(req, res) {
         followup_events: check(followupEvents),
         templates: check(templates),
         delivery_events: check(deliveryEvents),
+        stripe_transactions: check(stripeTransactions),
       });
     }
     if (action === "links" && req.method === "GET") {
