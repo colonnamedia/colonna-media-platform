@@ -49,6 +49,7 @@ const empty = {
   payments: [],
   billing_links: [],
   billing_events: [],
+  stripe_transactions: [],
   agreement_events: [],
   templates: [],
   followup_events: [],
@@ -2252,6 +2253,7 @@ function App() {
             payments={data.payments.filter((p) => p.contact_id === selected)}
             billingLinks={data.billing_links.filter((p) => p.contact_id === selected)}
             billingEvents={data.billing_events.filter((e) => e.entity_id === selected)}
+            stripeTransactions={data.stripe_transactions.filter((p) => p.contact_id === selected)}
             addBillingLink={() => {
               setModal({ type: "billing-link", value: { contact: getContact(selected) } });
               setSelected(null);
@@ -2315,6 +2317,7 @@ function Profile({
   payments,
   billingLinks = [],
   billingEvents = [],
+  stripeTransactions = [],
   addBillingLink,
   reviewBilling,
   toggleBillingLink,
@@ -2391,7 +2394,7 @@ function Profile({
       ))}
       <section className="billing-profile" aria-label="Stripe payment links">
         <div className="actions"><h3>Stripe payment links</h3><button onClick={addBillingLink}>Add Stripe link</button></div>
-        <p className="muted">Review and send a Stripe-hosted link from this profile. Stripe handles checkout and recurring invoices after authorization. Link activity here records email delivery, not payment status; verify payment in Stripe before recording it below.</p>
+        <p className="muted">Review and send a Stripe-hosted link from this profile. Stripe handles checkout and recurring invoices after authorization. Email activity here records delivery, not payment status. Check Stripe if a payment is missing below.</p>
         {billingLinks.map((link) => <div className="billing-link-card" key={link.id}>
           <strong>{link.label}</strong>
           <p>{money(link.amount_cents)} {link.interval === "monthly" ? "/ month" : "one time"} · {link.active ? "Ready to review" : "Hidden"}</p>
@@ -2404,6 +2407,18 @@ function Profile({
           {billingEvents.filter((e) => e.details?.billing_link_id === link.id).slice(0, 5).map((e, index) => { const delivery = emailDelivery(e, deliveryEvents); return <p className="muted" key={`${e.created_at}-${index}`}>{new Date(delivery.at).toLocaleString("en-US", { timeZone: "America/New_York" })} · {e.event.includes("test") ? "Owner test" : "Client email"} · {delivery.label}{delivery.reason && ` · ${delivery.reason}`}</p>; })}
         </div>)}
         {!billingLinks.length && <p className="muted">No Stripe link attached to this contact yet.</p>}
+      </section>
+      <section aria-label="Stripe billing history">
+        <h3>Stripe billing history</h3>
+        {stripeTransactions.map((p) => {
+          const job = jobs.find((j) => j.id === p.job_id);
+          const link = billingLinks.find((l) => l.id === p.billing_link_id);
+          return <div className="work-item" key={p.id}>
+            <div><strong>{job?.title || link?.label || "Service"}</strong><small>{new Date(p.occurred_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })} · {job?.services.map((s) => SERVICES[s] || s).join(", ") || link?.label || "Service"} · {p.source_type === "invoice" ? "Stripe invoice" : "Stripe checkout"}</small></div>
+            <span>{new Intl.NumberFormat("en-US", { style: "currency", currency: p.currency.toUpperCase() }).format(p.amount_cents / 100)}</span>
+          </div>;
+        })}
+        {!stripeTransactions.length && <p className="muted">No Stripe payments have been synced to this profile. Check Stripe for any earlier payments.</p>}
       </section>
       <h3>Payments recorded</h3>
       {payments.map((p) => (
