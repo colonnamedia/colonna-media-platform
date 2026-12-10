@@ -26,6 +26,25 @@ test("invitation moves from action to waiting only when client delivery is recor
   assert.equal(delivered.waiting[0].kind, "await-signature");
 });
 
+test("unsigned agreement needs owner review three New York calendar days after the invitation", () => {
+  const issued = { ...draft, status: "issued", terms_reviewed: true };
+  const event = { entity_id: "new", event: "client_email_accepted", created_at: "2026-12-06T22:48:34Z" };
+  const sent = { ...data, agreements: [issued], agreement_events: [event] };
+  assert.equal(jobAttention(sent, "2026-12-08").waiting[0].kind, "await-signature");
+  const due = jobAttention(sent, "2026-12-09");
+  assert.equal(due.waiting.length, 0);
+  assert.equal(due.needsAction[0].kind, "unsigned-agreement-follow-up");
+  assert.match(due.needsAction[0].detail, /does not send an email/);
+  assert.equal(jobAttention({ ...sent, agreements: [{ ...issued, status: "signed" }] }, "2026-12-10").needsAction[0].kind, "verify-payment");
+});
+
+test("an invitation without a recorded send time does not invent a follow-up deadline", () => {
+  const issued = { ...draft, status: "issued", terms_reviewed: true };
+  const result = jobAttention({ ...data, agreements: [issued], agreement_events: [{ entity_id: "new", event: "client_email_accepted" }] }, "2026-12-10");
+  assert.equal(result.needsAction.length, 0);
+  assert.equal(result.waiting[0].kind, "await-signature");
+});
+
 test("signed agreements prompt payment verification without claiming an unpaid charge", () => {
   const signed = jobAttention({ ...data, agreements: [{ ...draft, status: "signed" }] }, "2026-12-06");
   assert.equal(signed.needsAction[0].kind, "verify-payment");
