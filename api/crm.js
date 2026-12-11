@@ -26,6 +26,7 @@ import { FOLLOWUP_TEMPLATES } from "../lib/crm/followup-content.js";
 import { followupMail, followupFingerprint } from "../lib/crm/followup-mail.js";
 import { billingMail, billingFingerprint } from "../lib/crm/billing-mail.js";
 import { agreementMail, mailFingerprint } from "../lib/crm/agreement-mail.js";
+import { matchingCheckoutURL } from "../lib/crm/checkout.js";
 import { createTestSigningToken, verifyTestSigningToken } from "../lib/crm/test-signing.js";
 const billingLinkSchema = z.object({
   contact_id: z.string().uuid(),
@@ -515,7 +516,15 @@ export default async function handler(req, res) {
           throw Object.assign(new Error("Signing link is unavailable. Create a new agreement revision."), { status: 409 });
         signingURL = `https://www.colonnamedia.com/sign#${params.token}`;
       }
-      const draft = agreementMail(a, params.kind, signingURL);
+      let checkoutURL = "";
+      if (params.kind === "client") {
+        const link = check(await client.from("crm_billing_links")
+          .select("url,active,contact_id,job_id,amount_cents,interval")
+          .eq("id", a.billing_link_id).single());
+        checkoutURL = matchingCheckoutURL(a, link);
+        if (!checkoutURL) throw Object.assign(new Error("Attached checkout no longer matches this agreement. Review the payment link before sending."), { status: 409 });
+      }
+      const draft = agreementMail(a, params.kind, signingURL, checkoutURL);
       const fingerprint = mailFingerprint(draft);
       const signedNotice = params.kind === "client" ? agreementMail(a, "signed") : null;
       const signedNoticeFingerprint = signedNotice ? mailFingerprint(signedNotice) : null;
