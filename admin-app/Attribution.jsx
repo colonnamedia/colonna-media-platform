@@ -15,6 +15,7 @@ export function InquirySource({ inquiry }) {
         <span>{attributionSource(inquiry)}</span>
         <span>Campaign · {inquiry.utm_campaign || "Not recorded"}</span>
         {inquiry.archived_at && <span>Archived</span>}
+        {inquiry.moderation_status && inquiry.moderation_status !== "normal" && <span>{inquiry.moderation_status === "spam" ? "Spam" : "Suspicious"}</span>}
       </div>
       <p>
         <strong>
@@ -69,6 +70,7 @@ export default function AttributionReport({ inquiries, onStage, busy }) {
     campaign: "",
     source: "",
     archive: "current",
+    moderation: "normal",
   });
   const [group, setGroup] = useState("page");
   const update = (key, value) => setFilters({ ...filters, [key]: value });
@@ -160,6 +162,15 @@ export default function AttributionReport({ inquiries, onStage, busy }) {
                   {label}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Classification</span>
+            <select value={filters.moderation} onChange={(e) => update("moderation", e.target.value)}>
+              <option value="normal">Leads only</option>
+              <option value="suspicious">Suspicious</option>
+              <option value="spam">Spam</option>
+              <option value="all">All classifications</option>
             </select>
           </label>
           <label className="field">
@@ -277,7 +288,7 @@ export default function AttributionReport({ inquiries, onStage, busy }) {
             <InquiryStage
               inquiry={inquiry}
               onChange={onStage}
-              disabled={busy}
+              disabled={busy || (inquiry.moderation_status && inquiry.moderation_status !== "normal")}
             />
           </div>
         ))}
