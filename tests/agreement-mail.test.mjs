@@ -31,13 +31,16 @@ test("agreement mail drafts distinguish owner test, client with owner copy, and 
   assert.match(testMail.text, /\$425\.00 per month/);
   assert.match(testMail.text, /complete specific agreement/);
   assert.doesNotMatch(testMail.html, /<No HTML execution>/);
-  const client = agreementMail(a, "client", `https://www.colonnamedia.com/sign#${token}`);
+  const client = agreementMail(a, "client", `https://www.colonnamedia.com/sign#${token}`, "https://buy.stripe.com/example");
   assert.deepEqual(client.to, ["bud@example.test"]);
   assert.deepEqual(client.bcc, ["colonnamedia@gmail.com"]);
   assert.match(client.text, new RegExp(`sign#${token}`));
+  assert.match(client.text, /https:\/\/buy\.stripe\.com\/example/);
+  assert.match(client.html, /href="https:\/\/buy\.stripe\.com\/example"/);
   assert.match(client.text, /complete specific agreement/);
   assert.notEqual(mailFingerprint(client), mailFingerprint({ ...client, to: ["elsewhere@example.test"] }));
   assert.throws(() => agreementMail(a, "client", "https://example.test/sign#" + token));
+  assert.throws(() => agreementMail(a, "client", `https://www.colonnamedia.com/sign#${token}`));
   const signed = agreementMail(a, "signed");
   assert.deepEqual(signed.to, ["colonnamedia@gmail.com"]);
   assert.match(signed.text, /stored privately in the client's profile/);
@@ -59,6 +62,8 @@ test("owner-reviewed test and client emails require AAL2, exact draft approval a
     await db.database.query("insert into public.crm_contacts(id,name,email,business,kind,stage) values($1,'Bud Client','bud@example.test','Example Magazine','client','won')", [OWNER_ID]);
     await db.database.query("insert into public.crm_jobs(id,contact_id,title,services,mode,status,start_date,end_date,scope,monthly_cents) values($1,$1,'Social media','[\"social-media\"]','recurring','planned','2026-11-17','','Eight posts.',42500)", [OWNER_ID]);
     await db.database.query("insert into public.crm_agreements(id,contact_id,job_id,title,agreement_date,total_cents,payments,terms,snapshot,status) values($1,$1,$1,$2,'2026-11-17',50000,$3,$4,$5,'draft')", [OWNER_ID, a.snapshot.title, JSON.stringify(a.snapshot.payments), a.snapshot.terms, JSON.stringify(a.snapshot)]);
+    const checkout = await db.database.query("insert into public.crm_billing_links(contact_id,job_id,stripe_link_id,url,label,amount_cents,interval) values($1,$1,'plink_TEST3','https://buy.stripe.com/example','Social media',42500,'monthly') returning id", [OWNER_ID]);
+    await db.database.query("update public.crm_agreements set billing_link_id=$2 where id=$1", [OWNER_ID, checkout.rows[0].id]);
     globalThis.fetch = async (url, options) => {
       if (String(url) === "https://api.resend.com/emails") {
         const message = JSON.parse(options.body);
@@ -90,6 +95,7 @@ test("owner-reviewed test and client emails require AAL2, exact draft approval a
     response = await invoke(crm, { query: { action: "mail-preview" }, body: { id: OWNER_ID, kind: "client", token: liveToken }, headers: auth });
     assert.equal(response.status, 200);
     const clientPreview = response.payload;
+    assert.match(clientPreview.draft.text, /https:\/\/buy\.stripe\.com\/example/);
     assert.deepEqual(clientPreview.draft.bcc, ["colonnamedia@gmail.com"]);
     assert.deepEqual(clientPreview.signed_notice.to, ["colonnamedia@gmail.com"]);
     assert.equal(sent.length, 1);
