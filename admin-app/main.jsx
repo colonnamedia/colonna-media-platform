@@ -1092,6 +1092,7 @@ function App() {
     [activity, setActivity] = useState(""),
     [due, setDue] = useState(false),
     [showArchived, setShowArchived] = useState(false),
+    [inquiryView, setInquiryView] = useState("current"),
     [modal, setModal] = useState(null),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
@@ -1209,8 +1210,20 @@ function App() {
           : "Restored to your working view.",
       );
     });
+  const setInquiryModeration = (id, status) => act(async () => {
+    await request("inquiry-moderation", { id, status });
+    await refresh();
+    setMessage(status === "normal" ? "Inquiry returned to current leads." : `Inquiry moved to ${status}.`);
+  });
+  const inquiryInView = (inquiry) => inquiryView === "archived"
+    ? Boolean(inquiry.archived_at)
+    : !inquiry.archived_at && (inquiry.moderation_status || "normal") === (inquiryView === "current" ? "normal" : inquiryView);
   const visibleContacts = data.contacts.filter((c) => !c.archived_at);
-  const visibleInquiries = data.inquiries.filter((i) => !i.archived_at);
+  const visibleInquiries = data.inquiries.filter((i) => !i.archived_at && (!i.moderation_status || i.moderation_status === "normal"));
+  const flaggedContactIds = new Set(data.contacts.filter((contact) => {
+    const linked = data.inquiries.filter((i) => i.contact_id === contact.id);
+    return linked.length && linked.every((i) => i.moderation_status && i.moderation_status !== "normal");
+  }).map((c) => c.id));
   const activeJobs = data.jobs.filter((j) => isActiveJob(j));
   const attention = jobAttention(data, today);
   const outgoing = outgoingEmailEvents(data);
@@ -1310,7 +1323,7 @@ function App() {
     ],
     [
       "New leads",
-      visibleContacts.filter((c) => c.kind === "lead" && c.stage === "new")
+      visibleContacts.filter((c) => c.kind === "lead" && c.stage === "new" && !flaggedContactIds.has(c.id))
         .length,
       "Ready for first follow-up",
     ],
@@ -1903,22 +1916,19 @@ function App() {
             <section className="panel">
               <div className="panel-head">
                 <h2>Website inquiries</h2>
-                <button
-                  className="text-button"
-                  onClick={() => setShowArchived(!showArchived)}
-                >
-                  {showArchived
-                    ? "Show current"
-                    : `Show archived (${data.inquiries.length - visibleInquiries.length})`}
-                </button>
+              </div>
+              <div className="inquiry-view-tabs" role="group" aria-label="Inquiry classification">
+                {[["current", "Current"], ["suspicious", "Suspicious"], ["spam", "Spam"], ["archived", "Archived"]].map(([value, label]) => (
+                  <button key={value} type="button" className={inquiryView === value ? "active" : ""} aria-pressed={inquiryView === value} onClick={() => setInquiryView(value)}>
+                    {label} ({data.inquiries.filter((i) => value === "archived" ? Boolean(i.archived_at) : !i.archived_at && (i.moderation_status || "normal") === (value === "current" ? "normal" : value)).length})
+                  </button>
+                ))}
               </div>
               <p className="archive-note">
-                {showArchived
-                  ? "Archived submissions can be restored at any time."
-                  : "Original submissions are preserved. Archive test entries to clear this view."}
+                {inquiryView === "archived" ? "Archived submissions can be restored at any time." : inquiryView === "current" ? "Original submissions are preserved. Flag questionable entries or archive tests to clear this view." : "These submissions are saved for review and excluded from the default lead funnel. You can return them to current leads."}
               </p>
               {data.inquiries
-                .filter((i) => Boolean(i.archived_at) === showArchived)
+                .filter(inquiryInView)
                 .map((i) => (
                   <div className="inquiry" key={i.id}>
                     <div>
@@ -1938,7 +1948,7 @@ function App() {
                     <div className="inquiry-actions">
                       <InquiryStage
                         inquiry={i}
-                        disabled={busy}
+                        disabled={busy || (i.moderation_status && i.moderation_status !== "normal")}
                         onChange={(id, stage) =>
                           act(async () => {
                             await request("inquiry-stage", { id, stage });
@@ -1946,6 +1956,14 @@ function App() {
                           })
                         }
                       />
+                      {!i.archived_at && <label className="field">
+                        <span>Classification</span>
+                        <select aria-label={"Classification for " + i.name} value={i.moderation_status || "normal"} disabled={busy} onChange={(e) => setInquiryModeration(i.id, e.target.value)}>
+                          <option value="normal">Current lead</option>
+                          <option value="suspicious">Suspicious</option>
+                          <option value="spam">Spam</option>
+                        </select>
+                      </label>}
                       <button
                         onClick={() => {
                           const existing = data.contacts.find(
@@ -1998,11 +2016,11 @@ function App() {
                   </div>
                 ))}
               {!data.inquiries.some(
-                (i) => Boolean(i.archived_at) === showArchived,
+                inquiryInView,
               ) && (
                 <Empty
-                  title="Ready for your next inquiry."
-                  text="New website submissions will appear here after the database is connected. Existing Google Sheet leads can be imported separately."
+                  title={inquiryView === "current" ? "Ready for your next inquiry." : `No ${inquiryView} inquiries.`}
+                  text={inquiryView === "current" ? "New website submissions will appear here." : "You can change the classification of any inquiry from the current view."}
                 />
               )}
             </section>
