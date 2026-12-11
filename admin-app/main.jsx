@@ -2600,11 +2600,15 @@ function Signing({ previewRecord = null }) {
         }),
       });
       if (!r.ok) throw Error((await r.json()).error);
-      if (!testMode) setPaymentUrl(r.headers.get("X-Payment-URL") || "");
+      const checkoutURL = !testMode ? r.headers.get("X-Payment-URL") || "" : "";
+      if (checkoutURL) setPaymentUrl(checkoutURL);
       const blob = await r.blob();
       setPdf(blob);
       setDone(true);
       download(blob, testMode ? "colonna-media-test-signature.pdf" : "colonna-media-signed-agreement.pdf");
+      if (checkoutURL && /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9]+$/.test(checkoutURL)) {
+        window.setTimeout(() => window.location.assign(checkoutURL), 1500);
+      }
     } catch (e) {
       setError(e.message);
     } finally {
@@ -2622,7 +2626,7 @@ function Signing({ previewRecord = null }) {
           <>
             <ShieldCheck size={42} />
             <h1>{testMode ? "Test signature complete." : `Thank you, ${name}.`}</h1>
-            <p>{testMode ? "This practice signature was not stored in the client's file, and the client's agreement remains unsigned." : "Your agreement has been signed and saved."}</p>
+            <p>{testMode ? "This practice signature was not stored in the client's file, and the client's agreement remains unsigned." : paymentUrl ? "Your signed agreement was saved. Opening secure Stripe checkout now. Your card will only be charged if you complete checkout there." : "Your agreement has been signed and saved."}</p>
             <button
               className="primary"
               onClick={() =>
