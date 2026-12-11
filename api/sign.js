@@ -14,6 +14,7 @@ import { signSchema } from "../lib/crm/domain.js";
 import { signedPdf } from "../lib/crm/pdf.js";
 import { verifyTestSigningToken } from "../lib/crm/test-signing.js";
 import { sendApprovedSignedNotice } from "../lib/crm/signed-notice.js";
+import { matchingCheckoutURL } from "../lib/crm/checkout.js";
 export default async function handler(req, res) {
   headers(res);
   try {
@@ -114,13 +115,8 @@ export default async function handler(req, res) {
         .select("url,active,contact_id,job_id,amount_cents,interval")
         .eq("id", a.billing_link_id).maybeSingle();
       const link = linkResult.data;
-      if (!linkResult.error && link?.active && link.contact_id === a.contact_id && link.job_id === a.job_id &&
-          (a.snapshot.job.mode === "recurring"
-            ? link.interval === "monthly" && link.amount_cents === a.snapshot.job.monthly_cents
-            : link.interval === "one-time" && link.amount_cents === a.snapshot.total_cents) &&
-          /^https:\/\/buy\.stripe\.com\/[A-Za-z0-9]+$/.test(link.url)) {
-        res.setHeader("X-Payment-URL", link.url);
-      }
+      const checkoutURL = !linkResult.error ? matchingCheckoutURL(a, link) : "";
+      if (checkoutURL) res.setHeader("X-Payment-URL", checkoutURL);
     }
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
