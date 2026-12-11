@@ -317,6 +317,10 @@ nav button.selected:before {
 .archive-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid #e5e8f1; font-size: 13px; color: #434961; }
 .archive-note { margin: 0; padding: 0 24px 12px; font-size: 12px; color: #7c8294; }
 .inquiry-actions { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.inquiry-view-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.inquiry-view-tabs button { border: 1px solid #dfe3ed; border-radius: 999px; padding: 9px 14px; background: #fff; color: #24345d; cursor: pointer; }
+.inquiry-view-tabs button.active { background: #1659dc; color: #fff; border-color: #1659dc; }
+.inquiry-view-tabs button:focus-visible { outline: 3px solid #f02e52; outline-offset: 2px; }
 .inquiry-actions .text-button, .table-wrap .text-button { display: inline-flex; align-items: center; gap: 5px; }
 .stats article {
   background: #fff;
