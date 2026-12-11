@@ -185,6 +185,19 @@ export default async function handler(req, res) {
           .json({ error: "Content changed. Reload before saving." });
       return res.status(200).json(check(result));
     }
+    if (action === "inquiry-moderation") {
+      const { id, status } = z.object({
+        id: z.string().uuid(),
+        status: z.enum(["normal", "suspicious", "spam"]),
+      }).parse(input);
+      const previous = check(await client.from("crm_inquiries").select("id,moderation_status").eq("id", id).single());
+      if (previous.moderation_status === status) return res.status(200).json(previous);
+      const result = check(await client.from("crm_inquiries")
+        .update({ moderation_status: status }).eq("id", id)
+        .select("id,moderation_status").single());
+      await audit(client, "inquiry", id, "moderation_changed", actor.id, { from: previous.moderation_status, to: status });
+      return res.status(200).json(result);
+    }
     if (action === "archive") {
       const { entity, id, archived } = z
         .object({
