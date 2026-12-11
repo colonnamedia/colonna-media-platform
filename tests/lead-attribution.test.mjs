@@ -14,6 +14,20 @@ import linksHandler from "../api/links.js";
 import { captureLead, allRows } from "../lib/crm/server.js";
 import { normalizeAttribution } from "../lib/lead/validate.js";
 import { filterInquiries, funnel, inquiriesCSV } from "../lib/lead/report.js";
+
+test("suspicious and spam inquiries stay available but do not inflate the default funnel", () => {
+  const inquiries = [
+    { id: "real", created_at: "2026-12-11T14:00:00Z", stage: "new", moderation_status: "normal" },
+    { id: "flagged", created_at: "2026-12-11T14:00:00Z", stage: "new", moderation_status: "suspicious" },
+    { id: "spam", created_at: "2026-12-11T14:00:00Z", stage: "new", moderation_status: "spam" },
+  ];
+  const normal = filterInquiries(inquiries, { archive: "current" });
+  assert.deepEqual(normal.map((i) => i.id), ["real"]);
+  assert.equal(funnel(normal)[0].count, 1);
+  assert.deepEqual(filterInquiries(inquiries, { archive: "current", moderation: "spam" }).map((i) => i.id), ["spam"]);
+  assert.equal(filterInquiries(inquiries, { archive: "current", moderation: "all" }).length, 3);
+  assert(inquiriesCSV(inquiries).includes("moderation_status"));
+});
 import { linksSchema } from "../lib/site/links-schema.js";
 import { DEFAULT_LINKS, safePublicURL } from "../lib/site/links-content.js";
 import {
