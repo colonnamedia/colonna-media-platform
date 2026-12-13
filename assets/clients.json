@@ -2,7 +2,12 @@
   {
     "name": "Cardello Lighting & Electric Supply",
     "image": "https://media.base44.com/images/public/user_68e7dc262584ab859e1a0096/0c8d64c6c_IMG_3672.png",
-    "logo": null
+    "logo": null,
+    "services": "Marketing consultation · Brand and team photography",
+    "story": {
+      "intro": "Colonna Media worked with Cardello Lighting on its marketing presence and the imagery used to represent its people.",
+      "work": "Anthony consulted weekly on operations, automations, email systems, social media strategy, and photo and video direction. He photographed personal branding portraits and a team photo session."
+    }
   },
   {
     "name": "Nemacolin",
@@ -12,7 +17,12 @@
   {
     "name": "Jenni G Jewelry",
     "image": "https://media.base44.com/images/public/user_68e7dc262584ab859e1a0096/535ff1389_IMG_3667.png",
-    "logo": null
+    "logo": null,
+    "services": "Personal branding · Product photography",
+    "story": {
+      "intro": "Photography for the person behind the jewelry and the pieces she creates.",
+      "work": "Anthony photographed personal branding portraits and product images that Jenni G Jewelry used on its website."
+    }
   },
   {
     "name": "Justin Fabus",
@@ -27,12 +37,16 @@
   {
     "name": "Lucid Juice",
     "image": "https://media.base44.com/images/public/user_68e7dc262584ab859e1a0096/1878d50f9_IMG_3673.png",
-    "logo": null
+    "logo": null,
+    "services": "Brand photography",
+    "summary": "Brand photography created for Lucid Juice."
   },
   {
     "name": "Burgh Book Buddies",
     "image": "https://media.base44.com/images/public/user_68e7dc262584ab859e1a0096/aa9b81bbd_IMG_3674.png",
-    "logo": null
+    "logo": null,
+    "services": "Brand photography",
+    "summary": "Brand photography created for Burgh Book Buddies."
   },
   {
     "name": "Revitalize, or Die.",
@@ -58,14 +72,28 @@
     "name": "Camp Fun Club",
     "image": "https://campfunclub.com/wp-content/uploads/2026/06/slip-n-slid-scaled.jpeg",
     "imageAlt": "Camp Fun Club campers playing on a colorful water slide",
-    "services": "Website design · Advertising campaigns · Marketing consultation",
+    "services": "Website redevelopment · Social media setup · Google and Meta Ads · Startup consultation",
     "url": "https://campfunclub.com",
     "logo": null,
     "story": {
-      "intro": "Camp Fun Club came to Colonna Media as a startup building its online presence for families.",
-      "startingPoint": "The new business needed a website and a way to reach families, alongside decisions about its branding and customer communication systems.",
-      "work": "We built the website and set up and managed advertising campaigns. Anthony also consulted on automation and email systems, plus the logo and design direction.",
-      "outcome": "The website is live, and Colonna Media has supported the advertising work from setup through management."
+      "intro": "Camp Fun Club launched in 2026 as a new youth summer camp. Anthony served as the primary marketing and startup lead.",
+      "startingPoint": "The team already had a website but wanted a different direction, so the online presence needed to be rebuilt ahead of the camp season.",
+      "work": "Anthony redeveloped the website, set up the social media accounts, Meta advertising accounts, and Google Ads account, then managed the advertising for the first four months through July 2026. He also consulted weekly on operations, automations, and email systems, and advised on logo and design direction.",
+      "outcome": "The rebuilt website and advertising setup supported the camp’s first season. The team had ongoing marketing management through July 2026."
     }
+  },
+  {
+    "name": "Fitness 19 — Pittsburgh area",
+    "image": null,
+    "services": "Social media content · Videography · Marketing strategy",
+    "summary": "Anthony creates social media video content for three Pittsburgh-area Fitness 19 locations and consults on marketing strategy.",
+    "logo": null
+  },
+  {
+    "name": "In the Moment with Mel",
+    "image": null,
+    "services": "Brand photography",
+    "summary": "Brand photography for In the Moment with Mel’s social media presence.",
+    "logo": null
   }
 ]
