@@ -509,6 +509,10 @@
 .client-entry .client-website{display:inline-block;color:var(--blue);font-size:14px;font-weight:700;margin-top:14px;text-underline-offset:3px}
 .client-entry .client-website:hover{text-decoration:underline}
 .client-entry .client-website:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.client-entry .client-summary{color:#3f4961;line-height:1.65;margin:14px 0 0}
+.client-entry-art{min-height:300px;background:linear-gradient(145deg,#123a95,#1659dc 55%,#306eea);display:grid;place-items:center;padding:30px;text-align:center;color:#fff}
+.client-entry-art span{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,3vw,3.2rem);line-height:1.1;max-width:16ch}
+.client-entry--text:nth-child(2n) .client-entry-art{background:linear-gradient(145deg,#17213f,#364e88 60%,#636fa2)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* Client stories grow from confirmed project details, one collaboration at a time. */
@@ -521,4 +525,4 @@
 .client-story-kicker{display:inline-block;background:#ffda52;color:#171c38;border-radius:999px;padding:8px 12px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:18px}
 .client-entry--story h2{font-size:clamp(2rem,3.3vw,3.2rem)}
 .client-story{margin-top:26px}.client-story-intro{font-size:1.12rem;font-weight:600;line-height:1.65;color:#28304a;margin:0 0 26px}.client-story-section{border-top:1px solid #dbe2ed;padding-top:18px;margin-top:18px}.client-story-section h3{font-size:1rem;color:#1659dc;margin:0 0 8px}.client-story-section p{color:#3f4961;line-height:1.7;margin:0}
-@media(max-width:760px){.client-entry--story{display:block}.client-entry--story>img{height:260px;min-height:0}.client-entry--story>div{padding:24px}}
+@media(max-width:760px){.client-entry--story{display:block}.client-entry--story>img{height:260px;min-height:0}.client-entry--story>div{padding:24px}.client-entry-art{min-height:230px}}
