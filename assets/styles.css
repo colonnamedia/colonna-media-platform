@@ -514,9 +514,9 @@
 /* Client stories grow from confirmed project details, one collaboration at a time. */
 .client-entry--story{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:stretch;border-color:#cfd9ee;box-shadow:0 16px 44px rgba(23,28,56,.07)}
 .client-entry--story>img{height:100%;min-height:480px;object-fit:cover}
-.client-entry--story:has(>img[src="/assets/img/masrath-logo.jpeg"]){display:block}
-.client-entry--story:has(>img[src="/assets/img/masrath-logo.jpeg"])>img{height:clamp(180px,22vw,300px);min-height:0;object-fit:cover;object-position:center;background:#fff;border-bottom:1px solid #eee}
-.client-entry--story:has(>img[src="/assets/img/masrath-logo.jpeg"])>div{max-width:900px;margin-inline:auto}
+.client-entry--story.client-entry--logo{display:block}
+.client-entry--story.client-entry--logo>img{height:clamp(180px,22vw,300px);min-height:0;object-fit:cover;object-position:center;background:#fff;border-bottom:1px solid #eee}
+.client-entry--story.client-entry--logo>div{max-width:900px;margin-inline:auto}
 .client-entry--story>div{padding:clamp(26px,4vw,54px)}
 .client-story-kicker{display:inline-block;background:#ffda52;color:#171c38;border-radius:999px;padding:8px 12px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:18px}
 .client-entry--story h2{font-size:clamp(2rem,3.3vw,3.2rem)}
