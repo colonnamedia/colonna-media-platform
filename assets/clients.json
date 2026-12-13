@@ -84,10 +84,12 @@
   },
   {
     "name": "Fitness 19 — Pittsburgh area",
-    "image": null,
+    "image": "/assets/img/fitness-19-logo.png",
     "services": "Social media content · Videography · Marketing strategy",
     "summary": "Anthony creates social media video content for three Pittsburgh-area Fitness 19 locations and consults on marketing strategy.",
-    "logo": null
+    "logo": null,
+    "imageAlt": "Fitness 19 logo",
+    "imagePresentation": "logo"
   },
   {
     "name": "In the Moment with Mel",

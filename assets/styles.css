@@ -510,6 +510,7 @@
 .client-entry .client-website:hover{text-decoration:underline}
 .client-entry .client-website:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
 .client-entry .client-summary{color:#3f4961;line-height:1.65;margin:14px 0 0}
+.client-entry--logo:not(.client-entry--story)>img{object-fit:contain;background:#fff;padding:24px}
 .client-entry-art{min-height:300px;background:linear-gradient(145deg,#123a95,#1659dc 55%,#306eea);display:grid;place-items:center;padding:30px;text-align:center;color:#fff}
 .client-entry-art span{font-family:var(--disp);font-weight:800;font-size:clamp(2rem,3vw,3.2rem);line-height:1.1;max-width:16ch}
 .client-entry--text:nth-child(2n) .client-entry-art{background:linear-gradient(145deg,#17213f,#364e88 60%,#636fa2)}
