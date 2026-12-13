@@ -45,6 +45,12 @@
     "imageAlt": "Editorial graphic for MASRATH Magazine",
     "services": "Social media management · Campaign management",
     "url": "https://masrath.com",
-    "logo": null
+    "logo": null,
+    "story": {
+      "intro": "MASRATH came to Anthony about a year before launching its first digital issue, while the team was also planning a future print magazine.",
+      "startingPoint": "The magazine was still building its presence. The team wanted guidance on which social channels to use and how email systems and automations could support the launch.",
+      "work": "We consulted on social media channels, email systems, and automations, then helped set up MASRATH’s social presence and move into a consistent monthly posting rhythm.",
+      "outcome": "Today, Colonna Media manages the magazine’s ongoing monthly social media posts."
+    }
   }
 ]
