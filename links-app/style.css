@@ -204,3 +204,23 @@
     font-size: 11px;
   }
 }
+
+.bio-stack { max-width: 600px; margin: auto; display: grid; gap: 26px; }
+.bio-stack h2 { margin: 0 0 12px; font: 800 22px/1.15 "Bricolage Grotesque",sans-serif; }
+.bio-row, .bio-book { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-radius: 15px; text-decoration: none; }
+.bio-row { margin-top: 8px; border: 1px solid #d8deea; background: white; }
+.bio-row:hover, .bio-row:focus-visible { border-color: var(--links-blue); }
+.bio-row strong { display: block; font: 750 19px/1.2 "Bricolage Grotesque",sans-serif; }
+.bio-row small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: #47516a; }
+.bio-row b { color: var(--links-blue); }
+.bio-photo img { display: block; width: 100%; height: auto; aspect-ratio: 2.4; border-radius: 17px; object-fit: cover; }
+.bio-book { margin-top: 10px; background: var(--links-yellow); font-weight: 800; }
+.bio-clients { text-align: center; border-block: 1px solid #d8deea; padding: 16px 0; }
+.bio-clients h2 { font-size: 14px; }
+.bio-clients a { display: flex; justify-content: center; gap: 8px 16px; flex-wrap: wrap; text-decoration: none; font-size: 12px; font-weight: 700; }
+.bio-inquiry { background: white; border: 1px solid #d8deea; border-radius: 20px; padding: clamp(18px,4vw,28px); }
+.bio-inquiry form { display: grid; gap: 12px; }
+.bio-inquiry label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.bio-inquiry input, .bio-inquiry textarea, .bio-inquiry select { width: 100%; font: inherit; font-size: 16px; padding: 10px; color: var(--links-ink); background: white; border: 1px solid #aeb7ca; border-radius: 8px; }
+.bio-inquiry button { background: var(--links-blue); color: white; font: inherit; font-weight: 750; padding: 13px; border: 0; border-radius: 12px; cursor: pointer; }
+.links-footer > a { margin-inline: 8px; }
