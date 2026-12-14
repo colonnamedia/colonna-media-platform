@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { leadAttribution, submissionKey } from "../assets/lead-attribution.js";
 import brandLogo from "../assets/img/colonna-logo-full.png";
 import {
   DEFAULT_LINKS,
@@ -11,6 +12,41 @@ function destination(url) {
     ? {}
     : { target: "_blank", rel: "noopener noreferrer" };
 }
+function Inquiry({ preview }) {
+  const [state, setState] = useState("idle");
+  async function submit(event) {
+    event.preventDefault();
+    if (preview || state === "sending") return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const service = fields.get("service");
+    const services = service ? [service] : [];
+    setState("sending");
+    try {
+      const response = await fetch("/api/send-email", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: fields.get("name").trim(), email: fields.get("email").trim(),
+          message: fields.get("message").trim(), website: fields.get("website"), services,
+          submission_key: submissionKey(form), attribution: leadAttribution("links-inquiry", services)
+        })
+      });
+      if (!response.ok || !(await response.json()).success) throw Error();
+      setState("sent");
+    } catch { setState("error"); }
+  }
+  return <section className="bio-inquiry" id="project"><h2>Tell Anthony about your project</h2>
+    {state === "sent" ? <p role="status">Thanks for reaching out. Anthony will follow up with you directly.</p> :
+    <form onSubmit={submit}>
+      <label>Your name<input required name="name" autoComplete="name" maxLength={120}/></label>
+      <label>Email<input required name="email" type="email" autoComplete="email" maxLength={254}/></label>
+      <label>Service<select name="service" defaultValue=""><option value="">Help me choose</option>{[["website","Website design"],["google-ads","Google Ads"],["meta-ads","Meta Ads"],["social-media","Social media management"],["photography","Photography"],["videography","Videography"]].map(([value,title])=><option key={value} value={value}>{title}</option>)}</select></label>
+      <label>What do you have in mind?<textarea required name="message" rows="3" maxLength={5000}/></label>
+      <input hidden name="website" tabIndex={-1} autoComplete="off"/>
+      <button disabled={preview || state === "sending"}>{state === "sending" ? "Sending…" : "Send project inquiry →"}</button>
+      {state === "error" && <p role="alert">Your inquiry couldn’t be sent. Try again or email <a href="mailto:colonnamedia@gmail.com">Anthony</a>.</p>}
+    </form>}</section>;
+}
 export default function LinksPage({ config = DEFAULT_LINKS, preview = false }) {
   const items = config.items.filter(
     (item) =>
@@ -18,6 +54,15 @@ export default function LinksPage({ config = DEFAULT_LINKS, preview = false }) {
       safePublicURL(videoURL(item)) &&
       safePublicURL(item.thumbnail),
   );
+  const primary = ["website","google-ads","meta-ads"].map(id => items.find(item => item.id === id)).filter(Boolean);
+  const creative = [...items.filter(item=>item.id==="social-media"), ...items.filter(item=>!primary.includes(item) && item.id!=="social-media")];
+  const photo = items.find(item => item.id === "photography");
+  function serviceButton(item) {
+    const labels = {"Google Ads":"Google Ads setup & management","Meta Ads":"Meta Ads setup & management","Video":"Videography"};
+    return <a className="bio-row" key={item.id} href={videoURL(item)} {...destination(videoURL(item))}>
+      <span><strong>{labels[item.title] || item.title}</strong><small>{item.description}</small></span><b aria-hidden="true">↗</b>
+    </a>;
+  }
   return (
     <main className="links-page">
       {preview && (
@@ -43,56 +88,22 @@ export default function LinksPage({ config = DEFAULT_LINKS, preview = false }) {
         {safePublicURL(config.contact_url) && (
           <a
             className="links-contact"
-            href={config.contact_url}
+            href={config.contact_url === "/contact" ? "#project" : config.contact_url}
             {...destination(config.contact_url)}
           >
             {config.contact_label} <span aria-hidden="true">→</span>
           </a>
         )}
       </header>
-      <section
-        className="links-cards"
-        aria-label="Explore Colonna Media services"
-      >
-        {items.map((item) => (
-          <article
-            className={"links-card" + (item.featured ? " links-featured" : "")}
-            key={item.id}
-          >
-            <a
-              href={videoURL(item)}
-              {...destination(videoURL(item))}
-              className="links-card-image"
-              aria-label={item.title}
-            >
-              <img
-                src={item.thumbnail}
-                alt={item.alt}
-                width="720"
-                height="450"
-                loading="lazy"
-                decoding="async"
-              />
-              {item.youtube_id && (
-                <span className="links-play" aria-hidden="true">
-                  ▶
-                </span>
-              )}
-            </a>
-            <div className="links-card-body">
-              {item.featured && (
-                <span className="links-feature-label">Featured</span>
-              )}
-              <h2>{item.title}</h2>
-              <p>{item.description}</p>
-              <a href={videoURL(item)} {...destination(videoURL(item))}>
-                {item.label}
-                <span aria-hidden="true"> ↗</span>
-              </a>
-            </div>
-          </article>
-        ))}
-      </section>
+      <div className="bio-stack">
+        {primary.length > 0 && <section><h2>Websites &amp; advertising</h2>{primary.map(serviceButton)}</section>}
+        {photo && <a href={videoURL(photo)} {...destination(videoURL(photo))} className="bio-photo"><img src={photo.thumbnail} alt={photo.alt} width="800" height="400"/></a>}
+        <section><h2>Content &amp; creative</h2>{creative.map(serviceButton)}
+          <a className="bio-book" href="/photography#photography-inquiry">Schedule a photo shoot <span aria-hidden="true">→</span></a>
+        </section>
+        <section className="bio-clients"><h2>Clients we’ve worked with</h2><a href="/clients"><span>Cardello Lighting</span><span>Masrath Magazine</span><span>Burgh Book Buddies</span></a></section>
+        <Inquiry preview={preview}/>
+      </div>
       <footer className="links-footer">
         <h2>Follow the work</h2>
         <nav aria-label="Social profiles">
