@@ -1202,9 +1202,12 @@ function App() {
       setModal(null);
       setMessage("Saved successfully.");
     });
-  const setArchive = (entity, id, archived) =>
-    act(async () => {
-      await request("archive", { entity, id, archived });
+  const setArchive = (entity, record) => {
+    const archived = !record.archived_at;
+    const label = record.name ? ` (${record.name})` : "";
+    if (archived && !window.confirm(`Are you sure you want to archive this ${entity}${label}?`)) return;
+    return act(async () => {
+      await request("archive", { entity, id: record.id, archived });
       await refresh();
       setMessage(
         archived
@@ -1212,6 +1215,7 @@ function App() {
           : "Restored to your working view.",
       );
     });
+  };
   const setInquiryModeration = (id, status) => act(async () => {
     await request("inquiry-moderation", { id, status });
     await refresh();
@@ -1470,7 +1474,7 @@ function App() {
                       className="text-button"
                       disabled={busy}
                       onClick={() =>
-                        setArchive("contact", c.id, !c.archived_at)
+                        setArchive("contact", c)
                       }
                     >
                       {c.archived_at ? (
@@ -2010,7 +2014,7 @@ function App() {
                         className="text-button"
                         disabled={busy}
                         onClick={() =>
-                          setArchive("inquiry", i.id, !i.archived_at)
+                          setArchive("inquiry", i)
                         }
                       >
                         {i.archived_at ? (
