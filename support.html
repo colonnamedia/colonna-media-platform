@@ -9,13 +9,45 @@
 <link rel="stylesheet" href="/assets/styles.css">
 <style>
 .cancel-hero{padding:clamp(115px,13vw,165px) 0 50px;background:linear-gradient(125deg,#171c38,#1b4cc0);color:#fff}.cancel-hero h1{font-size:clamp(2.6rem,6vw,4.7rem);line-height:1.05;max-width:13ch;color:#fff;margin:0 0 20px}.cancel-hero p{max-width:65ch;color:#e8edff;font-size:1.1rem;line-height:1.7}.cancel-main{background:#f7f8fc;padding:clamp(32px,6vw,80px) 0}.wrap.cancel-content{max-width:780px;margin-inline:auto}.cancel-card{background:#fff;border:1px solid #dce2ef;border-radius:20px;padding:clamp(22px,5vw,48px);margin-bottom:20px;box-shadow:0 15px 36px -35px #17214f}.cancel-card h2{font-size:clamp(1.5rem,3vw,2rem);margin:0 0 15px}.cancel-card p,.cancel-card li{color:#343b55;line-height:1.7}.cancel-card a{color:#1646b3;text-decoration:underline}.cancel-card label{display:block;font-weight:700;color:#171c38;margin:20px 0 7px}.cancel-card input,.cancel-card textarea{display:block;width:100%;border:1px solid #9ba8bf;border-radius:10px;background:#fff;padding:13px;color:#171c38;font:inherit;box-sizing:border-box}.cancel-card textarea{min-height:115px;resize:vertical}.cancel-card input:focus-visible,.cancel-card textarea:focus-visible,.cancel-card button:focus-visible,.cancel-card a:focus-visible{outline:3px solid #ffd33d;outline-offset:3px}.cancel-card .privacy{font-size:.9rem}.cancel-card .hidden-trap{position:absolute;left:-9999px}#cancel-status{margin-top:18px;font-weight:700}#cancel-status.error{color:#a51335}#cancel-status.success{color:#176046}
+.cancel-card details{border-bottom:1px solid #dce2ef;padding:14px 0}.cancel-card summary{font-weight:700;cursor:pointer}.cancel-card select{max-width:100%;width:100%;padding:13px;border:1px solid #9ba8bf;border-radius:10px;font:inherit;background:white;color:#171c38}#support-details{border:0;padding:0;margin:0;min-width:0}#support-details button{margin-top:20px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#support-status:empty{display:none}
 </style></head><body>
 <header><div class="wrap"><div class="bar"><a class="brand" href="/" aria-label="Colonna Media home"><span class="colonnade"><i></i><i></i><i></i><i></i><i></i></span><b>Colonna <span>Media</span></b></a><nav class="nav-links" aria-label="Main navigation"><a href="/">Home</a><a href="/services">Services</a><a href="/photography">Photography</a><a href="/clients">Clients</a><a href="/about">About</a><a href="/contact">Contact</a></nav><a class="btn btn-green nav-cta" href="/contact">Contact Anthony →</a><button class="menu-toggle" aria-label="Menu" aria-expanded="false"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div><div class="mobile-menu" id="mobileMenu"><a href="/">Home</a><a href="/services">Services</a><a href="/photography">Photography</a><a href="/clients">Clients</a><a href="/about">About</a><a href="/contact">Contact</a></div></div></header>
 <main><section class="cancel-hero"><div class="wrap cancel-content"><h1>Client support</h1><p>Get help with an existing Colonna Media service, invoice, or recurring plan.</p></div></section>
 <div class="cancel-main"><div class="wrap cancel-content">
-<section class="cancel-card"><h2>Get help with a project or invoice</h2><p>Email Anthony with your business name, the service you booked, and what you need help with. For billing questions, include the invoice number if you have it.</p><a href="mailto:colonnamedia@gmail.com?subject=Client%20support">Email colonnamedia@gmail.com</a></section>
-<section class="cancel-card"><h2>Manage a recurring plan</h2><p>Visit the cancellation page to review your final billing period or submit a dated request.</p><a href="/cancel-plan">Cancel a plan</a></section>
-<section class="cancel-card"><h2>Billing terms</h2><p>Review the service and payment terms alongside your signed agreement.</p><a href="/service-payment-terms">Read the service and payment terms</a></section>
+<section class="cancel-card" aria-labelledby="faq-title">
+<h2 id="faq-title">Frequently asked questions</h2>
+<details><summary>Something on my website stopped working. What should I send?</summary><p>Choose “Website technical issue” below. Include the page link, what you were trying to do, and what happened. If it only happens on your phone or in one browser, mention which one.</p></details>
+<details><summary>How do I request an edit?</summary><p>Choose “Update an existing website or project.” Send the page link and the exact wording, image, or other change you want. Include your target date if the update is time-sensitive.</p></details>
+<details><summary>Can I add another service?</summary><p>Yes. Choose “Request an additional service” and tell Anthony what you have in mind, whether it’s a new page, ad campaign, photo shoot, or ongoing content. He’ll follow up about scope and pricing.</p></details>
+<details><summary>Who can help me with an invoice?</summary><p>Choose “Billing or invoice question” and include your invoice number if available. You can also <a href="/service-payment-terms">review the service and payment terms</a>.</p></details>
+<details><summary>How do I cancel a recurring service?</summary><p>Use the <a href="/cancel-plan">cancellation page</a> so your request is recorded with its submission date. Your signed agreement determines the final billing period.</p></details>
+</section>
+<section class="cancel-card" aria-labelledby="request-title">
+<h2 id="request-title">Send a support request</h2>
+<form id="support-form" action="/api/support" method="post">
+<label for="topic">What do you need help with?</label>
+<select id="topic" name="topic" required>
+<option value="">Select a topic</option>
+<option value="technical">Website technical issue</option>
+<option value="update">Update an existing website or project</option>
+<option value="services">Request an additional service</option>
+<option value="billing">Billing or invoice question</option>
+<option value="cancel">Cancel a recurring plan</option>
+<option value="other">Something else</option>
+</select>
+<div id="cancel-help" hidden><p>Use the cancellation form to submit a dated request for your plan.</p><a href="/cancel-plan">Go to the cancellation page →</a></div>
+<fieldset id="support-details"><legend class="sr-only">Request details</legend>
+<label for="support-name">Your name</label><input id="support-name" name="name" autocomplete="name" maxlength="120" required>
+<label for="support-email">Email for replies</label><input id="support-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+<label for="support-business">Business name (optional)</label><input id="support-business" name="business" autocomplete="organization" maxlength="160">
+<label id="message-label" for="support-message">How can we help?</label><textarea id="support-message" name="message" maxlength="4000" required></textarea>
+<div class="hidden-trap" aria-hidden="true"><label>Leave blank<input name="company_url" tabindex="-1" autocomplete="off"></label></div>
+<button type="submit" class="btn btn-green">Send request</button>
+</fieldset></form>
+<p id="support-status" role="status" aria-live="polite"></p>
+<p>Prefer email? <a href="mailto:colonnamedia@gmail.com">colonnamedia@gmail.com</a></p>
+</section>
 </div></div></main><footer><div class="wrap"><div class="foot-grid"><div class="foot-brand"><a class="brand" href="/">Colonna Media</a><p>Marketing, photography, video, and websites for Pittsburgh businesses.</p></div><div class="foot-cols"><div class="foot-col"><h4>Company</h4><a href="/">Home</a><a href="/services">Services</a><a href="/clients">Clients</a><a href="/contact">Contact</a></div><div class="foot-col"><h4>Client support</h4><a href="/support">Client support</a> · <a href="/cancel-plan">Cancel a plan</a><a href="/service-payment-terms">Service &amp; Payment Terms</a><a href="mailto:colonnamedia@gmail.com">colonnamedia@gmail.com</a></div></div></div><div class="foot-bottom"><span>&copy; 2026 Colonna Media LLC</span><span>Pittsburgh, PA</span></div></div></footer>
 <script type="module" src="/assets/app.js"></script>
+<script type="module" src="/assets/support.js"></script>
 </body></html>
