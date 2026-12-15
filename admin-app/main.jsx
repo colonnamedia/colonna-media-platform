@@ -36,6 +36,7 @@ import AttributionReport, {
   InquiryStage,
 } from "./Attribution.jsx";
 import LinksEditor from "./LinksEditor.jsx";
+import CancellationRequests from "./CancellationRequests.jsx";
 import { attributionSource } from "../lib/lead/attribution.js";
 import { FOLLOWUP_TEMPLATES } from "../lib/crm/followup-content.js";
 import { jobAttention } from "../lib/crm/attention.js";
@@ -53,6 +54,7 @@ const empty = {
   templates: [],
   followup_events: [],
   delivery_events: [],
+  cancellation_requests: [],
 };
 const escapeCSV = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
 async function request(action, data) {
@@ -1228,6 +1230,7 @@ function App() {
   const attention = jobAttention(data, today);
   const outgoing = outgoingEmailEvents(data);
   const deliveryIssues = activeDeliveryIssues(outgoing);
+  const openCancellations = data.cancellation_requests.filter((r) => r.status !== "resolved");
   const recentSince = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const serviceMix = Object.entries(SERVICES)
     .map(([key, label]) => ({
@@ -1299,6 +1302,7 @@ function App() {
     ["Jobs", BriefcaseBusiness],
     ["Agreements", ClipboardList],
     ["Inquiries", Inbox],
+    ["Cancellation requests", ClipboardList],
     ["Lead reporting", SlidersHorizontal],
     ["Social links", ArrowUpRight],
     ["Email follow-ups", ClipboardList],
@@ -1512,7 +1516,8 @@ function App() {
               {name === "Inquiries" && visibleInquiries.length > 0 && (
                 <span className="nav-count">{visibleInquiries.length}</span>
               )}
-              {name === "Overview" && attention.needsAction.length + deliveryIssues.length > 0 && <span className="nav-count" aria-label={`${attention.needsAction.length + deliveryIssues.length} items need attention`}>{attention.needsAction.length + deliveryIssues.length}</span>}
+              {name === "Overview" && attention.needsAction.length + deliveryIssues.length + openCancellations.length > 0 && <span className="nav-count" aria-label={`${attention.needsAction.length + deliveryIssues.length + openCancellations.length} items need attention`}>{attention.needsAction.length + deliveryIssues.length + openCancellations.length}</span>}
+              {name === "Cancellation requests" && openCancellations.length > 0 && <span className="nav-count">{openCancellations.length}</span>}
             </button>
           ))}
         </nav>
@@ -1580,6 +1585,7 @@ function App() {
                 "Email follow-ups",
                 "Lead reporting",
                 "Social links",
+                "Cancellation requests",
               ].includes(tab) && (
                 <button
                   className="primary"
@@ -1602,8 +1608,10 @@ function App() {
             </div>
           )}
           {busy && <p role="status">Saving…</p>}
+          {tab === "Cancellation requests" && <CancellationRequests records={data.cancellation_requests} contacts={data.contacts} billingLinks={data.billing_links} save={(id, status, owner_note) => act(async () => { await request("cancellation-review", { id, status, owner_note }); await refresh(); setMessage("Cancellation review saved. Check Stripe separately before confirming billing changes."); })} />}
           {tab === "Overview" && (
             <>
+              {openCancellations.length > 0 && <section className="panel attention-panel" aria-labelledby="cancellation-alert-title"><div className="panel-head"><div><p className="eyebrow">BILLING REVIEW</p><h2 id="cancellation-alert-title">Cancellation requests <span className="attention-count">{openCancellations.length}</span></h2></div></div>{openCancellations.map((r) => <div className="attention-item" key={r.id}><div><strong>{r.business || r.name}</strong><span>{r.email} · {new Date(r.created_at).toLocaleString("en-US", { timeZone: "America/New_York" })}</span><p>{r.service || "Recurring service"}</p><small>Review the signed agreement and Stripe subscription before confirming the final renewal and end date.</small></div><button onClick={() => setTab("Cancellation requests")}>Review request <ArrowUpRight size={15} /></button></div>)}</section>}
               <section className="panel attention-panel" aria-labelledby="email-status-title" aria-live="polite">
                 <div className="panel-head"><div><p className="eyebrow">OUTGOING EMAIL</p><h2 id="email-status-title">Delivery status {deliveryIssues.length > 0 && <span className="attention-count">{deliveryIssues.length} need attention</span>}</h2></div><button className="text-button" onClick={() => refresh().catch((e) => setError(e.message))}>Refresh delivery</button></div>
                 {deliveryIssues.map((item, index) => <div className="attention-item" key={`${item.kind}-${item.entity_id}-${index}`} role="alert"><div><strong>{item.details?.subject || (item.kind === "agreement" ? data.agreements.find((a) => a.id === item.entity_id)?.title : data.contacts.find((c) => c.id === item.entity_id)?.business) || "Outgoing email"}</strong><span>To {item.details?.to?.join(", ") || "recipient"}</span><p>{item.delivery.label}</p><small>{item.delivery.reason || "Check the address and the provider's delivery details before retrying."}</small></div><button onClick={() => { setTab(item.kind === "agreement" ? "Agreements" : "Contacts"); if (item.kind !== "agreement") setSelected(item.entity_id); }}>Review record <ArrowUpRight size={15} /></button></div>)}

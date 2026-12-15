@@ -49,6 +49,7 @@ export default defineConfig({
         about: resolve(rootDir, "about.html"),
         contact: resolve(rootDir, "contact.html"),
         "service-payment-terms": resolve(rootDir, "service-payment-terms.html"),
+        "cancel-plan": resolve(rootDir, "cancel-plan.html"),
         clients: resolve(rootDir, "clients.html"),
         "startup-marketing-pittsburgh": resolve(
           rootDir,

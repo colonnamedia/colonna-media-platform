@@ -56,6 +56,9 @@ export async function leadDatabase() {
   await database.exec(
     await fs.readFile(new URL("../../database/crm-email-delivery.sql", import.meta.url), "utf8"),
   );
+  await database.exec(
+    await fs.readFile(new URL("../../database/crm-cancellation-requests.sql", import.meta.url), "utf8"),
+  );
   await database.exec("grant usage on schema public to service_role;");
   const state = { externalRequests: [], failDatabase: false };
   const reply = (body, status = 200) =>
@@ -147,6 +150,12 @@ export async function leadDatabase() {
         if (value.startsWith("eq.")) {
           values.push(value.slice(3));
           where.push(key + "=$" + values.length);
+        } else if (value.startsWith("ilike.")) {
+          values.push(value.slice(6));
+          where.push(key + " ilike $" + values.length);
+        } else if (value.startsWith("gte.")) {
+          values.push(value.slice(4));
+          where.push(key + " >= $" + values.length);
         }
       }
       if (where.length) query += " where " + where.join(" and ");

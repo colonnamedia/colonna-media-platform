@@ -50,6 +50,7 @@ export default function Footer() {
               <Link to="/contact" className="inline-flex items-center gap-1 text-sm font-medium text-background hover:text-primary transition-colors mt-2">
                 Start a Project <ArrowUpRight className="w-4 h-4" />
               </Link>
+              <a href="/cancel-plan" className="text-sm text-background/60 hover:text-background">Cancel a plan</a>
             </div>
           </div>
         </div>
