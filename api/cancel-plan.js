@@ -20,9 +20,7 @@ export default async function handler(req, res) {
     const client = db();
     // A submitted address is unverified. Link it for owner review only; never cancel billing from this form.
     const contacts = check(await client.from("crm_contacts").select("id").ilike("email", input.email).limit(2));
-    const recent = check(await client.from("crm_cancellation_requests").select("id,created_at")
-      .eq("email", input.email).gte("created_at", new Date(Date.now() - 5 * 60 * 1000).toISOString()).limit(1));
-    if (!recent.length) check(await client.from("crm_cancellation_requests").insert({ ...input, contact_id: contacts.length === 1 ? contacts[0].id : null }));
+    check(await client.from("crm_cancellation_requests").insert({ ...input, contact_id: contacts.length === 1 ? contacts[0].id : null }));
     return res.status(200).json({ received: true });
   } catch (error) {
     return fail(res, error);
