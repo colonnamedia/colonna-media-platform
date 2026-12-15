@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     const client = db();
     const actor = await requireAdmin(req, client);
     if (action === "list" && req.method === "GET") {
-      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates, deliveryEvents] =
+      const [contacts, jobs, agreements, inquiries, payments, billingLinks, billingEvents, agreementEvents, followupEvents, templates, deliveryEvents, cancellationRequests] =
         await Promise.all([
           allRows(client, "crm_contacts").then((data) => ({ data })),
           client
@@ -85,6 +85,7 @@ export default async function handler(req, res) {
           client.from("crm_events").select("entity_id,event,created_at,details").eq("entity", "contact").in("event", ["followup_test_email_accepted", "followup_email_accepted", "followup_test_email_failed", "followup_email_failed"]).order("created_at", { ascending: false }).limit(5000),
           client.from("crm_templates").select("*").order("key"),
           client.from("crm_email_delivery_events").select("provider_id,recipient,event,occurred_at,reason").order("occurred_at", { ascending: false }).limit(1000),
+          client.from("crm_cancellation_requests").select("*").order("created_at", { ascending: false }).limit(5000),
         ]);
       return res.status(200).json({
         contacts: check(contacts),
@@ -98,6 +99,7 @@ export default async function handler(req, res) {
         followup_events: check(followupEvents),
         templates: check(templates),
         delivery_events: check(deliveryEvents),
+        cancellation_requests: check(cancellationRequests),
       });
     }
     if (action === "links" && req.method === "GET") {
@@ -153,6 +155,17 @@ export default async function handler(req, res) {
     if (req.method !== "POST")
       return res.status(405).json({ error: "Method not allowed" });
     const input = body(req);
+    if (action === "cancellation-review") {
+      const { id, status, owner_note } = z.object({
+        id: z.string().uuid(),
+        status: z.enum(["pending", "reviewing", "resolved"]),
+        owner_note: z.string().trim().max(2000),
+      }).parse(input);
+      const updated = check(await client.from("crm_cancellation_requests")
+        .update({ status, owner_note, updated_at: new Date().toISOString() }).eq("id", id).select().single());
+      await audit(client, "cancellation", id, "review_updated", actor.id, { status });
+      return res.status(200).json(updated);
+    }
     if (action === "inquiry-stage") {
       const { id, stage } = z
         .object({
