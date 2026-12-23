@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { leadAttribution, submissionKey } from "../assets/lead-attribution.js";
+import masrathLogo from "../assets/img/masrath-logo.jpeg";
 import brandLogo from "../assets/img/colonna-logo-full.png";
 import {
   DEFAULT_LINKS,
@@ -101,7 +102,7 @@ export default function LinksPage({ config = DEFAULT_LINKS, preview = false }) {
         <section><h2>Content &amp; creative</h2>{creative.map(serviceButton)}
           <a className="bio-book" href="/photography#photography-inquiry">Schedule a photo shoot <span aria-hidden="true">→</span></a>
         </section>
-        <section className="bio-clients"><h2>Clients we’ve worked with</h2><a href="/clients"><img src="https://www.cardello.com/wp-content/uploads/2020/08/Cardello-Lighting-Electric-Supply-Logo-1.png" alt="Cardello Lighting" width="83" height="42" style={{objectFit:"contain"}} loading="lazy"/><img src="/assets/img/masrath-logo.jpeg" alt="Masrath Magazine" width="76" height="42" style={{objectFit:"contain"}} loading="lazy"/><span style={{display:"block",position:"relative",width:42,height:42,overflow:"hidden"}}><img src="https://media.base44.com/images/public/user_68e7dc262584ab859e1a0096/aa9b81bbd_IMG_3674.png" alt="Burgh Book Buddies" width="110" height="110" style={{position:"absolute",maxWidth:"none",left:-32,top:-39}} loading="lazy"/></span></a></section>
+        <section className="bio-clients"><h2>Clients we’ve worked with</h2><a href="/clients"><img src="https://www.cardello.com/wp-content/uploads/2020/08/Cardello-Lighting-Electric-Supply-Logo-1.png" alt="Cardello Lighting" width="83" height="42" style={{objectFit:"contain"}} loading="lazy"/><img src={masrathLogo} alt="Masrath Magazine" width="76" height="42" style={{objectFit:"contain"}} loading="lazy"/><span style={{display:"block",position:"relative",width:42,height:42,overflow:"hidden"}}><img src="https://media.base44.com/images/public/user_68e7dc262584ab859e1a0096/aa9b81bbd_IMG_3674.png" alt="Burgh Book Buddies" width="110" height="110" style={{position:"absolute",maxWidth:"none",left:-32,top:-39}} loading="lazy"/></span></a></section>
         <Inquiry preview={preview}/>
       </div>
       <footer className="links-footer">
