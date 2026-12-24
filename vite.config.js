@@ -60,10 +60,6 @@ export default defineConfig({
           rootDir,
           "small-business-marketing-pittsburgh.html",
         ),
-        "business-photography-pittsburgh": resolve(
-          rootDir,
-          "business-photography-pittsburgh.html",
-        ),
         "business-videography-pittsburgh": resolve(
           rootDir,
           "business-videography-pittsburgh.html",
