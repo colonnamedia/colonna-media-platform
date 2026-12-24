@@ -11,7 +11,16 @@
 <link rel="stylesheet" href="/assets/ad-pages.css">
 <link rel="stylesheet" href="/assets/photo-ads.css">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-5WDDHWSBT7"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-5WDDHWSBT7');gtag('config','AW-18441272783');</script>
-</head>
+<style>
+#portfolio .photo-more-grid{margin-top:20px}
+.shoot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.shoot-grid article{background:white;border:1px solid var(--line);border-radius:var(--r-lg,20px);overflow:hidden}
+.shoot-grid article>img,.shoot-logo{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}
+.shoot-grid article>div:not(.shoot-logo){padding:24px}
+.shoot-grid h3{margin:0 0 12px}.shoot-grid p{margin:0;line-height:1.65}.shoot-grid a{display:inline-block;margin-top:14px}
+.shoot-logo{display:grid;place-items:center;background:var(--cream)}.shoot-logo img{width:70%;height:auto}
+@media(max-width:760px){.shoot-grid{grid-template-columns:1fr}}
+</style></head>
 <body class="ad-page photo-page">
 <header>
   <div class="wrap">
@@ -56,9 +65,24 @@
           <figcaption>Editorial photography</figcaption>
         </figure>
       </div>
+<div class="photo-gallery photo-more-grid">
+        <img class="photo-frame-top" src="/assets/img/photography-studio-styling.webp" alt="Studio portrait of a woman holding wardrobe pieces and silver heels" width="800" height="1343" loading="lazy" decoding="async">
+        <img src="/assets/img/maura.jpg" alt="Business owner seated in her workspace with a laptop" width="1500" height="1147" loading="lazy" decoding="async">
+        <img src="/assets/img/photography-editorial.webp" alt="Editorial portrait of an athlete outside a boxing gym" width="760" height="561" loading="lazy" decoding="async">
+        <img src="/assets/img/photography-lifestyle.webp" alt="Lifestyle portrait of a woman holding a bottle in front of colorful artwork" width="800" height="1000" loading="lazy" decoding="async">
+        <img src="/assets/img/photography-style-detail.webp" alt="Fashion detail of burgundy heels and jewelry" width="1100" height="730" loading="lazy" decoding="async">
+        <img src="/assets/img/photography-book-portrait.webp" alt="Portrait of a woman looking over the top of an open book" width="800" height="1268" loading="lazy" decoding="async">
+      </div>
     </div>
   </section>
 
+<section class="photo-work shoot-stories" aria-labelledby="shoots-heading"><div class="wrap">
+<h2 id="shoots-heading">Client shoots</h2>
+<div class="shoot-grid">
+<article><img src="/assets/img/portfolio-cardello.webp" alt="Cardello Lighting photography project" loading="lazy"><div><h3>Cardello Lighting &amp; Electric Supply</h3><p>Individual portraits and team photos put faces to the names customers know from the showroom and commercial supply team.</p></div></article>
+<article><img src="/assets/img/portfolio-jenni-jewelry.webp" alt="Jenni G Jewelry photography project" loading="lazy"><div><h3>Jenni G Jewelry</h3><p>For Jenni’s website, we photographed both the person behind the brand and the jewelry she creates.</p></div></article>
+<article><div class="shoot-logo"><img src="/assets/img/fitness-19-logo.png" alt="Fitness 19" loading="lazy"></div><div><h3>Fitness 19</h3><p>I followed trainer Jenn and member Adriana through an upper-body workout to capture the coaching and movement that go into a session.</p><a href="/business-videography-pittsburgh">Explore videography for Reels →</a></div></article>
+</div></div></section>
   <section class="photo-studio" aria-label="Behind the scenes">
     <div class="wrap">
       <figure>
@@ -73,7 +97,7 @@
       <div class="photo-contact-panel">
         <div class="photo-contact-copy">
           <span class="eyebrow green">Contact Anthony</span>
-          <h2 id="photo-contact-title">Let’s plan your shoot.</h2>
+          <h2 id="photo-contact-title">Plan your photo shoot.</h2>
           <p>Tell me what you’d like to update and where you’ll use the photos. I’ll follow up personally with availability, pricing, and next steps.</p>
           <a href="mailto:colonnamedia@gmail.com">colonnamedia@gmail.com</a>
         </div>
@@ -125,19 +149,7 @@
     </div>
   </section>
 
-  <section class="photo-work photo-more" aria-labelledby="photo-more-title">
-    <div class="wrap">
-      <h2 id="photo-more-title">More from the portfolio</h2>
-      <div class="photo-gallery photo-more-grid">
-        <img class="photo-frame-top" src="/assets/img/photography-studio-styling.webp" alt="Studio portrait of a woman holding wardrobe pieces and silver heels" width="800" height="1343" loading="lazy" decoding="async">
-        <img src="/assets/img/maura.jpg" alt="Business owner seated in her workspace with a laptop" width="1500" height="1147" loading="lazy" decoding="async">
-        <img src="/assets/img/photography-editorial.webp" alt="Editorial portrait of an athlete outside a boxing gym" width="760" height="561" loading="lazy" decoding="async">
-        <img src="/assets/img/photography-lifestyle.webp" alt="Lifestyle portrait of a woman holding a bottle in front of colorful artwork" width="800" height="1000" loading="lazy" decoding="async">
-        <img src="/assets/img/photography-style-detail.webp" alt="Fashion detail of burgundy heels and jewelry" width="1100" height="730" loading="lazy" decoding="async">
-        <img src="/assets/img/photography-book-portrait.webp" alt="Portrait of a woman looking over the top of an open book" width="800" height="1268" loading="lazy" decoding="async">
-      </div>
-    </div>
-  </section>
+
 </main>
 <footer class="ad-foot">
   <div class="wrap">
