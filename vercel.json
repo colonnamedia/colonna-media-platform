@@ -4,6 +4,11 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/business-photography-pittsburgh",
+      "destination": "/photography",
+      "permanent": true
+    },
+    {
       "source": "/built",
       "destination": "/work",
       "permanent": true
