@@ -97,5 +97,18 @@
     "services": "Brand photography",
     "summary": "Brand photography for In the Moment with Mel’s social media presence.",
     "logo": null
+  },
+  {
+    "name": "PUNCH Boxing & Fitness",
+    "anchor": "punch-boxing-fitness",
+    "image": "/assets/img/punch-inhouse.webp",
+    "imageAlt": "PUNCH Boxing & Fitness logo",
+    "imagePresentation": "logo",
+    "services": "In-house brand · Full marketing & systems management",
+    "story": {
+      "intro": "Anthony owns PUNCH Boxing & Fitness in Pittsburgh. Colonna Media manages the studio’s marketing and the systems behind it.",
+      "work": "We build and maintain the website, integrate booking and membership software, and automate trial reminders and first-class follow-up. We create photography, video, and email campaigns, manage social media, and run Google and Meta ads.",
+      "outcome": "A prospective member can go from an ad to the class schedule, book a trial, and receive reminders and follow-up through the same connected system."
+    }
   }
 ]
